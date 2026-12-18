@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Pushes what the flake builds to katdroid.cachix.org, with everything built
+# on the way to it. Run from the dev shell, with CACHIX_AUTH_TOKEN set or
+# after `cachix authtoken`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+outputs=(cc hello ghc)
+installables=("${outputs[@]/#/path:.#}")
+
+nix build --no-link "${installables[@]}"
+
+# Every output of every derivation in the build closures that this store
+# holds; cachix leaves out what cache.nixos.org already has. The cache's own
+# host serves the API too, and is the one a cloud session's network allows.
+nix path-info --derivation "${installables[@]}" \
+    | xargs nix-store --query --requisites --include-outputs \
+    | grep -v '\.drv$' \
+    | while read -r path; do [ -e "$path" ] && echo "$path"; done \
+    | cachix --host https://katdroid.cachix.org push katdroid
