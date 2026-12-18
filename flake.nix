@@ -44,6 +44,9 @@
                 ${./test/Answer.hs}
               ${cross.stdenv.cc.targetPrefix}nm -D $out/lib/libanswer.so > symbols
               grep -q ' T katdroid_answer$' symbols
+              # An APK carries only libraries whose names end in .so.
+              ${cross.stdenv.cc.targetPrefix}readelf -d $out/lib/libanswer.so > dynamic
+              ! grep NEEDED dynamic | grep -v '\.so]$'
             '';
       };
 

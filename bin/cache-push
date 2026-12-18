@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-outputs=(cc hello ghc)
+outputs=(cc hello ghc haskell-library)
 installables=("${outputs[@]/#/path:.#}")
 
 nix build --no-link "${installables[@]}"

@@ -71,9 +71,8 @@ compiler, a program linked with it, GHC.
 3. GHC builds. Done.
 4. A Haskell shared library builds and exports a C function. Done:
    `.#haskell-library`.
-5. That library needs nothing an APK cannot carry. It asks for
-   `libunwind.so.1`, and an APK takes only names that end in `.so`; libunwind
-   is to be linked in statically, as the NDK does.
+5. That library needs nothing an APK cannot carry, which takes only names
+   that end in `.so`. Done: libunwind is static, as in the NDK.
 
 Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 

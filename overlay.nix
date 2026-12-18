@@ -54,7 +54,12 @@ lib.optionalAttrs (target.isAndroid && !target.useAndroidPrebuilt) {
         }
       );
 
-      libunwind = llvm.libunwind.overrideAttrs (old: {
+      # Static only, to be linked into what uses it: an APK cannot carry
+      # libunwind.so.1, taking only names that end in .so.
+      libunwind = (llvm.libunwind.override {
+        enableShared = false;
+        doFakeLibgcc = false;
+      }).overrideAttrs (old: {
         env = (old.env or { }) // {
           # Clang links every Android program against libunwind.a, which
           # does not exist while libunwind itself is being built.
