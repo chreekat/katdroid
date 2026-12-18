@@ -24,6 +24,8 @@
       overlays.default = import ./overlay.nix;
 
       packages.${system} = {
+        # The libc the compiler links against.
+        bionic = cross.bionic;
         # The C compiler for the phone.
         cc = cross.stdenv.cc;
         # A program built with it, to show that it links.

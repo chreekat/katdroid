@@ -16,8 +16,8 @@ Nobody ships a maintained toolchain built from source:
 - Debian builds single tools by hand and stopped at API 23 for `android.jar`.
 - nixpkgs has a target that builds clang and its runtimes from source,
   `pkgsCross.aarch64-android`, but it takes bionic as binaries from AOSP's
-  git and has not built since July 2024 (nixpkgs issues 380604, 431479,
-  269077).
+  git (`bionic-prebuilt`) and has not built since July 2024 (nixpkgs issues
+  380604, 431479, 269077).
 - Every GHC for Android (haskell.nix, Termux, Hatter, simplex-chat) is built
   on Google's NDK.
 
@@ -78,12 +78,18 @@ Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 
 ### 2. Bionic's sysroot from source
 
-1. Headers from bionic's source and the kernel's.
+1. Headers from bionic's source, with the kernel's as bionic keeps them.
+   Done.
 2. Stub `libc.so`, `libm.so`, `libdl.so`, `liblog.so` generated from
-   bionic's symbol maps.
-3. Startup objects compiled from bionic's source.
-4. The stubs' symbols compared with the NDK's, as a check.
-5. The toolchain and GHC of milestone 1 rebuilt on it.
+   bionic's symbol maps by AOSP's `ndkstubgen`. Done.
+3. Startup objects compiled from bionic's source. Done.
+4. The toolchain and GHC of milestone 1 rebuilt on it. Done: `bionic.nix`
+   is the libc of everything the flake builds.
+5. The stubs' symbols compared with the NDK's, as a check that stays. So
+   far compared once by hand with nixpkgs' prebuilt libraries for API 30:
+   all of theirs are in ours but libc's `strtoq` and `strtouq`.
+6. A program and a Haskell library run on a phone or an emulator. Nothing
+   built here has run yet.
 
 Demo: the closure of `.#ghc` holds no binary that was not built here or in
 nixpkgs from source.

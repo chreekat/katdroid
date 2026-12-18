@@ -33,6 +33,11 @@ lib.optionalAttrs (target.isAndroid && !target.useAndroidPrebuilt) {
     });
 }
 // lib.optionalAttrs prev.stdenv.hostPlatform.isAndroid {
+  bionic = final.callPackage ./bionic.nix {
+    clang = final.buildPackages.llvmPackages_21.clangNoLibcNoRt;
+    apiLevel = prev.stdenv.hostPlatform.androidSdkVersion;
+  };
+
   # Bionic has iconv in its libc since API 28.
   libiconv = final.libcIconv final.bionic;
 
