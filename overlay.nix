@@ -19,24 +19,23 @@ lib.optionalAttrs (target.isAndroid && !target.useAndroidPrebuilt) {
     args:
     let
       wrapped = prev.wrapCCWith args;
-      versioned = "${target.config}${target.androidSdkVersion}";
     in
     wrapped.overrideAttrs (old: {
       # Clang takes the Android API level from the target; with none it
-      # assumes the oldest, and with it emulated thread-local storage. It
-      # looks for its linker under the target's name, so the tools are
-      # there under that name too.
+      # assumes the oldest, and with it emulated thread-local storage. Under
+      # a target the tools are not named after, it is told the prefix of
+      # their names, so that it finds its linker whatever PATH holds.
       postFixup = old.postFixup + ''
 
         sed -i 's/-D__ANDROID_API__=[0-9]*//' $out/nix-support/cc-cflags
-        echo " --target=${versioned}" >> $out/nix-support/cc-cflags
-        for tool in $out/bin/${wrapped.targetPrefix}*; do
-          ln -s "$(basename "$tool")" "$out/bin/${versioned}-''${tool#$out/bin/${wrapped.targetPrefix}}"
-        done
+        echo " --target=${target.config}${target.androidSdkVersion} -B$out/bin/${wrapped.targetPrefix}" >> $out/nix-support/cc-cflags
       '';
     });
 }
 // lib.optionalAttrs prev.stdenv.hostPlatform.isAndroid {
+  # Bionic has iconv in its libc since API 28.
+  libiconv = final.libcIconv final.bionic;
+
   llvmPackages_21 = prev.llvmPackages_21.overrideScope (
     llvmFinal: llvm: {
       # The builtins are all a compiler needs of compiler-rt; the rest of

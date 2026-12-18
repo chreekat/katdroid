@@ -30,6 +30,21 @@
         hello = cross.hello;
         # The GHC that cross-compiles to the phone.
         ghc = cross.haskellPackages.ghc;
+        # A Haskell shared library built with it, to show that it links one
+        # a C program can call into.
+        haskell-library =
+          pkgs.runCommand "libanswer" { nativeBuildInputs = [ cross.stdenv.cc.bintools ]; }
+            ''
+              mkdir -p $out/lib build
+              ${cross.haskellPackages.ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc \
+                -shared -threaded -no-hs-main -O1 \
+                -outputdir build \
+                -optl-Wl,-soname,libanswer.so \
+                -o $out/lib/libanswer.so \
+                ${./test/Answer.hs}
+              ${cross.stdenv.cc.targetPrefix}nm -D $out/lib/libanswer.so > symbols
+              grep -q ' T katdroid_answer$' symbols
+            '';
       };
 
       devShells.${system}.default = pkgs.mkShell {

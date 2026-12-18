@@ -68,8 +68,12 @@ compiler, a program linked with it, GHC.
 1. The C toolchain builds: compiler-rt, libunwind, libc++ for Android.
    Done; `overlay.nix` holds the repairs.
 2. `hello` builds and its ELF header names bionic's linker. Done.
-3. GHC builds.
-4. A Haskell shared library builds and exports a C function.
+3. GHC builds. Done.
+4. A Haskell shared library builds and exports a C function. Done:
+   `.#haskell-library`.
+5. That library needs nothing an APK cannot carry. It asks for
+   `libunwind.so.1`, and an APK takes only names that end in `.so`; libunwind
+   is to be linked in statically, as the NDK does.
 
 Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 
