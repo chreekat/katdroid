@@ -65,12 +65,9 @@ compiler, a program linked with it, GHC.
 
 ### 1. The nixpkgs target builds
 
-1. The C toolchain builds: compiler-rt, libunwind, libc++ for Android. Three
-   of its failures are repaired in `overlay.nix`; libc++abi still fails to
-   link, wanting `__emutls_get_address`, probably because clang is given a
-   target without an API level and so falls back to emulated thread-local
-   storage.
-2. `hello` builds and its ELF header names bionic's linker.
+1. The C toolchain builds: compiler-rt, libunwind, libc++ for Android.
+   Done; `overlay.nix` holds the repairs.
+2. `hello` builds and its ELF header names bionic's linker. Done.
 3. GHC builds.
 4. A Haskell shared library builds and exports a C function.
 
