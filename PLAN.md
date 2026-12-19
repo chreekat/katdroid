@@ -28,9 +28,9 @@ without AOSP's build system.
 
 ## Goals
 
-- A cross toolchain for aarch64 Android, as Nix derivations, in which
-  everything is built from source under a free license, so that all of it
-  can sit in a public cache.
+- All it takes to build an Android app for aarch64, as Nix derivations,
+  with nothing in it that may not be passed on, so that all of it can sit
+  in a public cache.
 - A GHC that cross-compiles to Android on that toolchain.
 - Usable from another flake as an overlay or as packages.
 
@@ -40,10 +40,11 @@ without AOSP's build system.
   own.
 - Other hosts than x86_64 Linux, other targets than aarch64, for now.
 - Legal advice on what Google's license allows.
-- Building from source what an app's build takes from Maven: Gradle's
-  plugins, R8, Kotlin, AndroidX, metalava. They are Java programs under
-  free licenses that anyone can fetch, and nothing built here keeps a
-  reference to them.
+- Building from source what can be had as a binary under a free license:
+  aapt2, and what an app's build takes from Maven (Gradle's plugins, R8,
+  Kotlin, AndroidX, metalava). Source is the means where Google's binary
+  may not be passed on, as with the NDK and `android.jar`; building the
+  rest from source, and reproducibly, can come later.
 - The emulator and system images.
 
 ## Design
@@ -55,7 +56,7 @@ fixes made as an overlay can be offered upstream as they are.
 The flake pins nixpkgs and gives the overlay and what it builds: the C
 compiler, a program linked with it, GHC.
 
-The Java side (milestones 3 to 5) has nothing in nixpkgs to repair, so it
+The Java side (milestones 3 and 4) has nothing in nixpkgs to repair, so it
 is new derivations. Each piece is built straight from the AOSP repository
 that holds it, as bionic's sysroot is, never by AOSP's build system.
 
@@ -121,7 +122,7 @@ The route: AOSP keeps the API as text (`api/current.txt` in
 `frameworks/base`, `libcore` and each module), and since Android 14 builds
 its own stubs from that text with metalava. So: API text, to stub sources
 with metalava, to classes with `javac`; resources compiled from
-`frameworks/base/core/res` with aapt2. Metalava and, for now, aapt2 come as
+`frameworks/base/core/res` with aapt2. Metalava and aapt2 come as
 jars from Google's Maven repository, both under Apache 2.0.
 
 The test app is built without Gradle (aapt2, `javac`, d8, a signer), so
@@ -144,29 +145,17 @@ of Soong's preprocessing the resources need.
 
 Demo: the test app on a phone, built with nothing of Google's SDK.
 
-### 4. The build tools from source
-
-1. aapt2 from AOSP's source, in place of the Maven binary. android-sdk-tools
-   (lzhiyong) builds it with CMake, without Soong.
-2. zipalign and aidl likewise; `core-lambda-stubs.jar`.
-3. `android.jar` and the test app rebuilt with these.
-
-apksigner and adb are built from source in nixpkgs already. d8 is R8, a
-Java program; see non-goals.
-
-Demo: the closure of the test app's build holds no native binary built by
-Google.
-
-### 5. An SDK directory for Gradle
+### 4. An SDK directory for Gradle
 
 What an ordinary app needs: the Android Gradle plugin reads an SDK
 directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
 
 1. Google's SDK directory pared down until the plugin refuses to build an
    app: what is left is the list of what to provide.
-2. That directory assembled from what milestones 3 and 4 build, plus
-   whatever the list adds (`core-for-system-modules.jar`,
-   `framework.aidl` and the package descriptions are likely).
+2. That directory assembled from milestone 3's `android.jar`, plus
+   whatever the list adds, each from a binary that may be passed on or
+   else from source (`core-for-system-modules.jar`, `framework.aidl`, aidl,
+   zipalign and the package descriptions are likely).
 3. An app with Kotlin, Compose and a native library builds with it through
    Gradle.
 
