@@ -96,6 +96,43 @@
           '';
       };
 
+      checks.${system} = {
+        # A stub library lacking a symbol fails only when a program that
+        # wants the symbol is linked. Bionic does not take symbols away, so
+        # each one in an older release's libraries, here those nixpkgs
+        # takes as binaries from AOSP, is in ours.
+        bionic-symbols =
+          let
+            older =
+              (import nixpkgs {
+                inherit system;
+                crossSystem = nixpkgs.lib.systems.examples.aarch64-android;
+              }).bionic;
+            # Dropped from the NDK since: BSD names for strtoll and strtoull.
+            dropped = [
+              "strtoq"
+              "strtouq"
+            ];
+          in
+          pkgs.runCommand "bionic-symbols" { } ''
+            defined() {
+              ${pkgs.llvm}/bin/llvm-nm -D --defined-only "$1" | sed -n 's/.* [A-Za-z] \([^@]*\).*/\1/p' | sort -u
+            }
+            printf '%s\n' ${toString dropped} | sort > dropped
+            for library in libc.so libm.so libdl.so liblog.so; do
+              defined ${older}/lib/$library > theirs
+              defined ${cross.bionic}/lib/$library > ours
+              comm -23 theirs ours | comm -23 - dropped > missing
+              if [ -s missing ]; then
+                echo "in the older $library and not in ours:"
+                cat missing
+                exit 1
+              fi
+            done
+            touch $out
+          '';
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           # For bin/cache-push
