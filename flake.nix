@@ -32,24 +32,68 @@
         hello = cross.hello;
         # The GHC that cross-compiles to the phone.
         ghc = cross.haskellPackages.ghc;
-        # A Haskell shared library built with it, to show that it links one
-        # a C program can call into.
+        # A Haskell shared library built with it, with the libraries it
+        # needs that a phone does not have: what an app would put in an APK
+        # to call Haskell from C.
         haskell-library =
-          pkgs.runCommand "libanswer" { nativeBuildInputs = [ cross.stdenv.cc.bintools ]; }
-            ''
-              mkdir -p $out/lib build
-              ${cross.haskellPackages.ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc \
-                -shared -threaded -no-hs-main -O1 \
-                -outputdir build \
-                -optl-Wl,-soname,libanswer.so \
-                -o $out/lib/libanswer.so \
-                ${./test/Answer.hs}
-              ${cross.stdenv.cc.targetPrefix}nm -D $out/lib/libanswer.so > symbols
-              grep -q ' T katdroid_answer$' symbols
-              # An APK carries only libraries whose names end in .so.
-              ${cross.stdenv.cc.targetPrefix}readelf -d $out/lib/libanswer.so > dynamic
-              ! grep NEEDED dynamic | grep -v '\.so]$'
-            '';
+          let
+            tool = name: "${cross.stdenv.cc.bintools}/bin/${cross.stdenv.cc.targetPrefix}${name}";
+            # Where the libraries GHC's runtime needs are, built for the phone.
+            libraries = map (package: "${nixpkgs.lib.getLib package}/lib") [
+              cross.gmp
+              cross.libffi
+              cross.numactl
+            ];
+          in
+          pkgs.runCommand "libanswer" { } ''
+            mkdir -p $out/lib build
+            ${cross.haskellPackages.ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc \
+              -shared -flink-rts -threaded -no-hs-main -O1 \
+              -outputdir build \
+              -optl-Wl,-soname,libanswer.so \
+              -o $out/lib/libanswer.so \
+              ${./test/Answer.hs}
+
+            needed() {
+              ${tool "readelf"} -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p'
+            }
+            defined() {
+              ${tool "nm"} -D --defined-only "$@" | sed -n 's/.* [A-Za-z] \([^@]*\).*/\1/p'
+            }
+
+            # Each library needed is the phone's, or is copied beside the
+            # one that needs it; an APK carries only names that end in .so.
+            pending=($out/lib/libanswer.so)
+            while [ ''${#pending[@]} -gt 0 ]; do
+              library=''${pending[0]}
+              pending=("''${pending[@]:1}")
+              for name in $(needed "$library"); do
+                [ -e ${cross.bionic}/lib/$name ] || [ -e $out/lib/$name ] && continue
+                [[ $name == *.so ]]
+                for directory in ${toString libraries}; do
+                  if [ -e $directory/$name ]; then
+                    cp -L $directory/$name $out/lib/
+                    pending+=($out/lib/$name)
+                  fi
+                done
+                [ -e $out/lib/$name ]
+              done
+            done
+
+            # The linker lets a shared library leave symbols undefined; the
+            # phone's does not, so each must be in a library that is loaded.
+            defined $out/lib/*.so ${cross.bionic}/lib/*.so | sort -u > provided
+            ${tool "nm"} -D --undefined-only $out/lib/libanswer.so \
+              | sed -n 's/^ *U \([^@]*\).*/\1/p' | sort -u > wanted
+            comm -23 wanted provided > missing
+            if [ -s missing ]; then
+              echo "undefined in libanswer.so and in no library it loads:"
+              cat missing
+              exit 1
+            fi
+            grep -qx katdroid_answer provided
+            grep -qx hs_init provided
+          '';
       };
 
       devShells.${system}.default = pkgs.mkShell {

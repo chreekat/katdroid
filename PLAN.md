@@ -88,8 +88,10 @@ Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 5. The stubs' symbols compared with the NDK's, as a check that stays. So
    far compared once by hand with nixpkgs' prebuilt libraries for API 30:
    all of theirs are in ours but libc's `strtoq` and `strtouq`.
-6. A program and a Haskell library run on a phone or an emulator. Nothing
-   built here has run yet.
+6. A program and a Haskell library run on a phone. `hello` runs on a
+   Pixel 6a (Android 17, API 37). A library linked by hand with GHC's
+   runtime answered a call from C there; `.#haskell-library` as it is now
+   built has yet to be run.
 
 Demo: the closure of `.#ghc` holds no binary that was not built here or in
 nixpkgs from source.
