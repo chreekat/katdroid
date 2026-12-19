@@ -130,8 +130,8 @@ that this milestone needs no SDK directory and no Maven mirror in Nix.
 
 1. A test app: one activity that shows what `katdroid_answer` returns,
    built in Nix against Google's `android.jar`, which stays out of the
-   cache. It runs on a phone, which is also the first Haskell from inside
-   an APK.
+   cache. Builds: `.#test-app`. Not yet run on a phone, which will also be
+   the first Haskell from inside an APK.
 2. Stub classes from the API text. Checked by listing every class and
    member of ours and of Google's jar for the same API level.
 3. The platform's resources, compiled and added to the jar. Checked by

@@ -19,6 +19,20 @@
         crossSystem = nixpkgs.lib.systems.examples.aarch64-android;
         overlays = [ self.overlays.default ];
       };
+      # Google's, under a license that forbids passing it on: for comparing
+      # with, and never for bin/cache-push.
+      google =
+        (import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+          config.android_sdk.accept_license = true;
+        }).androidenv.composeAndroidPackages
+          {
+            platformVersions = [ "36" ];
+            includeNDK = false;
+            includeEmulator = false;
+            includeSystemImages = false;
+          };
     in
     {
       overlays.default = import ./overlay.nix;
@@ -94,6 +108,14 @@
             grep -qx katdroid_answer provided
             grep -qx hs_init provided
           '';
+        # An app that shows what the Haskell library answers.
+        test-app = pkgs.callPackage ./test/app {
+          androidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
+          cc = cross.stdenv.cc;
+          haskellLibrary = self.packages.${system}.haskell-library;
+          minApiLevel = "30";
+          targetApiLevel = "36";
+        };
       };
 
       checks.${system} = {
