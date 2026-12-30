@@ -36,7 +36,10 @@ in
 runCommand "android-jar-36"
   {
     nativeBuildInputs = [ zip ];
-    passthru = { inherit stubs coreStubs resources lambdaStubs; };
+    passthru = {
+      inherit stubs coreStubs resources lambdaStubs;
+      inherit (sources) notices;
+    };
     meta = {
       description = "What an Android app is compiled against";
       homepage = "https://source.android.com/";

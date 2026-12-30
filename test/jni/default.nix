@@ -1,5 +1,6 @@
 # What an app carries to call the Haskell library: `java`, the class with the
-# call, and `lib`, the libraries as an APK has them.
+# call, `lib`, the libraries as an APK has them, and `assets`, the licenses
+# of what they contain.
 {
   runCommand,
   fetchzip,
@@ -17,7 +18,8 @@ let
   };
 in
 runCommand "katdroid-answer-jni" { } ''
-  mkdir -p $out/lib/arm64-v8a
+  mkdir -p $out/lib/arm64-v8a $out/assets
+  cp -r ${haskellLibrary}/licenses $out/assets/licenses
   cp -r ${./java} $out/java
   cp ${haskellLibrary}/lib/*.so $out/lib/arm64-v8a/
   ${cc}/bin/${cc.targetPrefix}cc -shared -O2 -I${libnativehelper}/include_jni \

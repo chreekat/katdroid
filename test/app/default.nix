@@ -45,9 +45,9 @@ runCommand "katdroid-answer.apk"
     java -cp ${r8} com.android.tools.r8.D8 --lib ${androidJar} --min-api ${minApiLevel} --output . \
       $(find classes -name '*.class')
 
-    cp -r --no-preserve=mode ${answer}/lib .
-    find classes.dex lib -exec touch -d 1980-01-01T00:00:00Z {} +
-    TZ=UTC zip -q -X -r app.apk classes.dex lib
+    cp -r --no-preserve=mode ${answer}/{lib,assets} .
+    find classes.dex lib assets -exec touch -d 1980-01-01T00:00:00Z {} +
+    TZ=UTC zip -q -X -r app.apk classes.dex lib assets
 
     # Android refuses an app made for API 30 or later whose resource table
     # is compressed or not at a multiple of four bytes.
