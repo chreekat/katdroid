@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the test apps on the phone adb sees, opens each, and checks the
 # answer it logs. Run from the dev shell, on the machine the phone is
-# plugged into. Leaves a screenshot of each, whose path it prints, for
+# plugged into, with the phone unlocked. Leaves a screenshot of each, whose path it prints, for
 # checking the screen by eye. One app's failure does not keep the next from
 # its turn.
 set -euo pipefail
@@ -12,7 +12,7 @@ mkdir -p "$screenshots"
 
 # Of the app that flake output $1 builds, whose package is $2.
 check() {
-    local output=$1 package=$2 apk pid answer=
+    local output=$1 package=$2 apk pid focus answer=
     apk=$(nix build --accept-flake-config --no-link --print-out-paths "path:.#$output") || return
     adb install -r "$apk" || return
 
@@ -37,6 +37,19 @@ check() {
         return 1
     fi
     echo "$answer"
+
+    # An app can log the answer and crash as it draws, or be behind the lock
+    # screen.
+    if [ "$(adb shell pidof "$package")" != "$pid" ]; then
+        echo "crashed after it answered"
+        adb logcat -d -b crash | tail -30
+        return 1
+    fi
+    focus=$(adb shell dumpsys window | grep mCurrentFocus || true)
+    if [[ $focus != *"$package/"* ]]; then
+        echo "not on the screen, is the phone unlocked? $focus"
+        return 1
+    fi
 }
 
 failed=()
