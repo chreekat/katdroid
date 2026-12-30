@@ -61,7 +61,8 @@ runCommand "katdroid-answer.apk"
       ${./jni/answer.c} -Llib/arm64-v8a -lanswer
     chmod -R u+w lib
 
-    zip -q -r app.apk classes.dex lib
+    find classes.dex lib -exec touch -d 1980-01-01T00:00:00Z {} +
+    TZ=UTC zip -q -X -r app.apk classes.dex lib
 
     # Android refuses an app made for API 30 or later whose resource table
     # is compressed or not at a multiple of four bytes.

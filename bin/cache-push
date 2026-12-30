@@ -5,11 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Not test-app: its build closure holds Google's SDK.
-outputs=(bionic cc hello ghc haskell-library android-stubs)
+# Never a check: some compare with Google's SDK.
+outputs=(bionic cc hello ghc haskell-library android-jar test-app)
 installables=("${outputs[@]/#/path:.#}")
 
-nix build --no-link "${installables[@]}"
+nix build --accept-flake-config --no-link "${installables[@]}"
 
 # Every output of every derivation in the build closures that this store
 # holds; cachix leaves out what cache.nixos.org already has. The cache's own
