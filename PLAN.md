@@ -138,9 +138,9 @@ that this milestone needs no SDK directory and no Maven mirror in Nix.
 3. The platform's resources, compiled and added to the jar. Done:
    `.#android-jar`. The check `android-resources` compares names, ids,
    default values and files with Google's.
-4. The test app builds against our jar alone, and runs on the phone. It
-   builds, to the same bytes as against Google's jar. Awaiting the phone:
-   `bin/phone-check`.
+4. The test app builds against our jar alone, and runs on the phone. Done:
+   it builds to the same bytes as against Google's jar, and
+   `bin/phone-check` saw it show `katdroid_answer(0) = 42` on the Pixel 6a.
 
 The text is taken from `android-16.0.0_r2`, the release that is API level
 36, whichever release bionic comes from. It also lists API that the release
@@ -164,8 +164,8 @@ directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
    aidl, zipalign, aapt, split-select and dexdump only say that they are
    missing, so an app with `.aidl` files does not build yet.
 3. An app with Kotlin, Compose and a native library builds with it through
-   Gradle, and runs on the phone. It builds: `.#gradle-app`. Awaiting the
-   phone: `bin/phone-check`.
+   Gradle, and runs on the phone. Done: `.#gradle-app`, which
+   `bin/phone-check` saw show the same answer.
 
 Demo: an existing Gradle project builds after pointing `ANDROID_HOME` at
 katdroid's directory.
