@@ -1,0 +1,21 @@
+/* Stands for the app's process: loads a development build, lets GHCi in and
+   tells the app's Haskell of an event many times a second. */
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
+
+int main(int count, char **arguments) {
+    void *library = dlopen("libapp.so", RTLD_LOCAL | RTLD_NOW);
+    if (!library) {
+        puts(dlerror());
+        return 1;
+    }
+    void (*init)(void) = dlsym(library, "katdroid_init");
+    void (*serve)(int, const char *) = dlsym(library, "katdroid_serve");
+    int64_t (*event)(void *, void *, int64_t, int32_t, void *) =
+        dlsym(library, "Java_katdroid_HaskellActivity_event");
+    init();
+    serve(7010, arguments[1]);
+    for (int64_t state = 0;; usleep(50000)) state = event(0, 0, state, 2, 0);
+}
