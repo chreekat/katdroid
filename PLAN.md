@@ -217,12 +217,18 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
    cannot be handed any. Done: the same check looks at every address that
    the development build listens on, and for the interpreter in a release.
 4. GHCi cannot use up the workstation's memory. One was once seen to grow to
-   13 GB, for no cause that was found, so it has a limit and ends with
-   ghcid. Done: the same check has it reach the limit, and kills ghcid.
+   13 GB. The cause is unknown: neither killed sessions nor a hundred edits
+   in a row on the phone brought it back, and GHC stayed under 400 MB. So
+   GHC is stopped at a limit, 4 GB unless told otherwise, with a message
+   that says so, and it ends with ghcid. Done: the same check has it reach a
+   lower limit, and kills ghcid.
 5. Where interpreted code is too slow, a compiled app is on the phone
-   sooner than Nix can build one: `.#gps-quick` keeps what GHC made.
-   `bin/phone-check` edits the GPS app and waits for the edit to run.
-6. The GPS app runs its edits on the phone, by `.#gps-ghcid`.
-   `bin/phone-check` does that too, and looks at the addresses there.
+   sooner than Nix can build one: `.#gps-quick` keeps what GHC made. Done:
+   `bin/phone-check` edits the GPS app, and on the Pixel 6a the edit ran 6 s
+   later.
+6. The GPS app runs its edits on the phone, by `.#gps-ghcid`. Done:
+   `bin/phone-check` saw a hundred in a row run there, each within a second
+   of its save, and found GHCi's port on the phone's own address alone. The
+   first start takes about 25 s.
 
 Demo: `nix run .#gps-ghcid test/gps/haskell`, then save an edit.
