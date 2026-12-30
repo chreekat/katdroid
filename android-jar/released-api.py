@@ -1,9 +1,10 @@
 """Copies API signature files without the API that a release did not turn on.
 
-usage: released-api.py FLAGS OUTPUT_DIRECTORY SIGNATURE_FILE...
+usage: released-api.py FLAGS OVERRIDES OUTPUT_DIRECTORY SIGNATURE_FILE...
 
 The files list API still in development too, each item under the name of a
-flag. FLAGS names those that the release turned on, one to a line.
+flag. FLAGS names those that the release turned on, one to a line. OVERRIDES
+is a file of methods to add, which says itself how it is laid out.
 """
 import pathlib
 import re
@@ -27,11 +28,23 @@ def released(line, on):
     return FLAG.sub("", line)
 
 
-def copy(lines, on):
+def read_overrides(path):
+    methods = {}
+    for line in open(path):
+        if line.startswith("    "):
+            methods[name].append(line)
+        elif not line.startswith("#"):
+            name = line.strip()
+            methods[name] = []
+    return methods
+
+
+def copy(lines, on, overrides):
     dropped = set()  # Classes left out of this package.
     dropping = False  # Whether the lines are inside such a class.
     for line in lines:
         if line.startswith("package "):
+            package = line.split()[-2]
             dropped = set()
         if name := CLASS.match(line):
             # Nested classes are listed beside their outer class, after it.
@@ -44,15 +57,17 @@ def copy(lines, on):
             line = released(line, on)
         if line is not None and not dropping:
             yield line
+            if name:
+                yield from overrides.get(f"{package}.{name.group(1)}", [])
         if line == "  }\n":
             dropping = False
 
 
-def main(flags, output, *files):
+def main(flags, overrides, output, *files):
     on = set(pathlib.Path(flags).read_text().split())
     for number, path in enumerate(files):
         with open(path) as source, open(pathlib.Path(output, f"{number}.txt"), "w") as target:
-            target.writelines(copy(source, on))
+            target.writelines(copy(source, on, read_overrides(overrides)))
 
 
 main(*sys.argv[1:])

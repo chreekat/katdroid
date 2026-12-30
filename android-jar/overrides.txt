@@ -1,0 +1,44 @@
+# Methods that say the contrary of the method they override about null. The
+# text of the API leaves an override out if it differs in nothing else, so
+# these are taken from the Java source beside it, or for java.util from
+# libcore's ojluni/annotations/sdk/nullability.
+#
+# Each class is followed by its methods, as they would be in the text.
+android.content.ContextWrapper
+    method @Nullable public android.view.Display getDisplay();
+android.graphics.drawable.AdaptiveIconDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.AnimatedStateListDrawable
+    method public void applyTheme(@Nullable android.content.res.Resources.Theme);
+android.graphics.drawable.AnimatedVectorDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.BitmapDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.ColorDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.ColorStateListDrawable
+    method @NonNull public android.graphics.drawable.Drawable.ConstantState getConstantState();
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.DrawableContainer
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.DrawableWrapper
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.GradientDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.LayerDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.ShapeDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.graphics.drawable.VectorDrawable
+    method public void setTintBlendMode(@NonNull android.graphics.BlendMode);
+android.os.flagging.AconfigStorageReadException
+    method @NonNull public String getMessage();
+android.view.ViewGroup
+    method public void dispatchCreateViewTranslationRequest(@NonNull java.util.Map<android.view.autofill.AutofillId,long[]>, @NonNull int[], @Nullable android.view.translation.TranslationCapability, @NonNull java.util.List<android.view.translation.ViewTranslationRequest>);
+android.webkit.WebView
+    method public void dispatchCreateViewTranslationRequest(@NonNull java.util.Map<android.view.autofill.AutofillId,long[]>, @NonNull int[], @Nullable android.view.translation.TranslationCapability, @NonNull java.util.List<android.view.translation.ViewTranslationRequest>);
+java.util.concurrent.ConcurrentHashMap
+    method public boolean containsKey(@NonNull Object);
+    method public boolean containsValue(@NonNull Object);
+    method @Nullable public V get(@NonNull Object);
+    method @Nullable public V remove(@NonNull Object);
