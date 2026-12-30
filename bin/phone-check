@@ -3,7 +3,8 @@
 # it logs. Run from the dev shell, on the machine the phone is plugged into,
 # with the phone unlocked and its location turned on. Leaves a screenshot of
 # each, whose path it prints, for checking the screen by eye. One app's
-# failure does not keep the next from its turn.
+# failure does not keep the next from its turn. Then edits the GPS app's
+# Haskell, in a copy, and waits for the app on the phone to run the edits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -85,12 +86,87 @@ gps() {
     fi
 }
 
+# Waits up to $2 seconds for the line $1 in the log since `loop` or `quick`
+# began, and prints how long it took.
+logged() {
+    local started=${EPOCHREALTIME/./} end=$((SECONDS + $2))
+    until grep -q "$1\$" "$work/log"; do
+        [ $SECONDS -lt $end ] || { echo "not in the log after $2 s: $1"; return 1; }
+        sleep 0.02
+    done
+    echo "after $(((${EPOCHREALTIME/./} - started) / 1000)) ms: $1"
+}
+
+# Has the GPS app log $1 where it logged "kept from before".
+edit() {
+    sed "s/kept from before/$1/" test/gps/haskell/App.hs > "$work/App.hs"
+    mv "$work/App.hs" "$work/haskell/App.hs"
+}
+
+# An edit runs in the development build without another install, and what
+# takes the code listens on no address that others reach.
+loop() {
+    local ports
+    # Of its own group, so that ghcid can be stopped with all it started.
+    setsid nix run --accept-flake-config path:.#gps-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
+    pids+=("-$!")
+    logged 'kept from before: [0-9]*' 90 || { tail -30 "$work/output"; return 1; }
+    ports=$(adb shell cat /proc/net/tcp /proc/net/tcp6 \
+        | sed -n 's/^ *[0-9]*: \([^ ]*:1B6[234]\) [^ ]* 0A .*/\1/p' | sort | paste -sd ' ')
+    if [ "$ports" != "0100007F:1B62 0100007F:1B63 0100007F:1B64" ]; then
+        echo "listens on: $ports"
+        return 1
+    fi
+    for word in first second third; do
+        # As long as an editor's user takes at the least.
+        sleep 2
+        edit "$word edit"
+        logged "$word edit: [0-9]*" 30 || { tail -30 "$work/output"; return 1; }
+    done
+}
+
+# The same for the compiled build that keeps what GHC made.
+quick() {
+    XDG_CACHE_HOME=$work nix run --accept-flake-config path:.#gps-quick "$work/haskell" || return
+    logged 'kept from before: [0-9]*' 20 || return
+    edit "compiled edit"
+    XDG_CACHE_HOME=$work nix run --accept-flake-config path:.#gps-quick "$work/haskell" > "$work/output" 2>&1 &
+    logged 'compiled edit: [0-9]*' 60 || { tail -30 "$work/output"; return 1; }
+    if grep 'Compiling JNI' "$work/output"; then
+        echo "compiled again without a change"
+        return 1
+    fi
+}
+
+# Runs $1 with a copy of the GPS app's Haskell to edit and the apps' log.
+with_sources() {
+    local failure=0 pids=()
+    work=$(mktemp -d)
+    cp -r --no-preserve=mode test/gps/haskell "$work/haskell"
+    adb logcat -T 1 -s katdroid:I > "$work/log" &
+    pids+=("$!")
+    $1 || failure=1
+    kill -- "${pids[@]}"
+    wait
+    rm -rf "$work"
+    return $failure
+}
+
+# Not left on the phone, as any program there can have it run code.
+loop_removed() {
+    local failure=0
+    with_sources loop || failure=1
+    adb uninstall katdroid.gps.dev || failure=1
+    return $failure
+}
+
 # All of them first, so that the phone is not left waiting for a build.
 # One that does not build fails in its turn.
-nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,gps-app} || true
+nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,gps-app,gps-ghcid,gps-quick} || true
 
 failed=()
-for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" gps; do
+for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" \
+    "with_sources quick" gps loop_removed; do
     echo "== $app"
     $app || failed+=("$app")
 done
@@ -99,4 +175,4 @@ if [ ${#failed[@]} -gt 0 ]; then
     printf 'failed: %s\n' "${failed[@]}"
     exit 1
 fi
-echo "passed: every app"
+echo "passed: every app and both ways to run an edit"
