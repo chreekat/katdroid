@@ -196,9 +196,9 @@
               touch $out
             '';
 
-        # The resources have the names, ids and visibility of Google's, and
-        # the same values and files, but for translations: ours has those of
-        # more countries, and some of Google's are worded anew.
+        # The resources are Google's: the same names, ids, visibility, values
+        # and files, but for what is in one language. Ours has the pseudo-language
+        # en-XC and some more countries, and words 38 translations otherwise.
         android-resources =
           pkgs.runCommand "android-resources"
             {
@@ -208,18 +208,26 @@
               ];
             }
             ''
-              resources() {
-                aapt2 dump resources "$1" | grep -E '^ *(type|resource) |^ *\(\) '
-              }
-              files() {
-                unzip -Z1 "$1" | grep -E '^(res|assets)/.*[^/]$' | grep -v '^res/raw-rm/' | LC_ALL=C sort
-              }
-              resources ${self.packages.${system}.android-jar}/android.jar > ours
-              resources ${googleAndroidJar} > theirs
-              files ${self.packages.${system}.android-jar}/android.jar >> ours
-              files ${googleAndroidJar} >> theirs
-              [ $(grep -c '^ *resource ' theirs) -gt 10000 ]
-              diff ours theirs
+                  contents() {
+                    aapt2 dump resources "$1" | awk '
+                      /^ *(type|resource) / { translation = 0 }
+                      /^ *\([^)]*\) / {
+                        translation = 0
+                        split(substr($1, 2, length($1) - 2), parts, "-")
+                        for (i in parts)
+                          if (parts[i] ~ /^[a-z][a-z][a-z]?$/ && parts[i] != "car") translation = 1
+                      }
+                      !translation
+                    '
+                    # The checksum and name of each file.
+                    unzip -v "$1" \
+                      | awk '$8 ~ /^(res|assets)\/.*[^\/]$/ && $8 !~ /^res\/raw-rm\// { print $7, $8 }' \
+                      | LC_ALL=C sort
+                  }
+                  contents ${self.packages.${system}.android-jar}/android.jar > ours
+                  contents ${googleAndroidJar} > theirs
+                  [ $(grep -c '^ *resource ' theirs) -gt 10000 ]
+                  diff ours theirs
               touch $out
             '';
       };
