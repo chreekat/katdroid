@@ -35,6 +35,11 @@
             includeEmulator = false;
             includeSystemImages = false;
           };
+      # The Haskell library as the test apps carry it.
+      answer = pkgs.callPackage ./test/jni {
+        cc = cross.stdenv.cc;
+        haskellLibrary = self.packages.${system}.haskell-library;
+      };
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
@@ -117,8 +122,7 @@
         # An app that shows what the Haskell library answers.
         test-app = pkgs.callPackage ./test/app {
           androidJar = "${self.packages.${system}.android-jar}/android.jar";
-          cc = cross.stdenv.cc;
-          haskellLibrary = self.packages.${system}.haskell-library;
+          inherit answer;
           minApiLevel = "30";
           targetApiLevel = "36";
         };
