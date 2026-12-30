@@ -11,7 +11,8 @@ import java.util.jar.JarFile;
 /// Where one jar declares a method again in a subclass and the other leaves
 /// it to be inherited, what is inherited is compared. The names of
 /// parameters, how a method is implemented and whether a method of a final
-/// class is final make no difference.
+/// class is final make no difference. `finalize` counts where it is declared,
+/// as R8 may skip the constructor of an unused object that has none.
 ///
 /// usage: java CompareApi.java JAR JAR
 class CompareApi {
@@ -78,7 +79,7 @@ class CompareApi {
     /// superclass's comes before an interface's, as in a call. Null if no
     /// parent has it.
     static Set<String> inherited(Map<String, Type> types, String name, String member) {
-        if (!member.contains("(") || member.startsWith("<init>")) return null;
+        if (!member.contains("(") || member.startsWith("<init>") || member.equals("finalize()V")) return null;
         for (var parent : types.get(name).parents()) {
             var type = types.get(parent);
             if (type == null) continue;
