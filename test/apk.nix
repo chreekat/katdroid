@@ -48,7 +48,13 @@ runCommand "${name}.apk"
 
     mkdir classes
     javac -source 8 -target 8 -Xlint:-options -bootclasspath ${androidJar} -d classes \
-      $(find ${source}/java ${native}/java -name '*.java')
+      $(find -L ${source}/java ${native}/java -name '*.java')
+    # Else the app is only found to lack it when it is opened.
+    activity=$(aapt2 dump badging app.apk | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p")
+    if [ ! -e "classes/''${activity//.//}.class" ]; then
+      echo "the manifest starts $activity, which is not in the Java"
+      exit 1
+    fi
     java -cp ${r8} com.android.tools.r8.D8 --lib ${androidJar} --min-api ${minApiLevel} --output . \
       $(find classes -name '*.class')
 
