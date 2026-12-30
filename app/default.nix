@@ -4,8 +4,8 @@
 # The sources are the same for a release and for development. A development
 # build has none of the app's Haskell in it, but GHC's interpreter, which
 # ghcid gives the app's Haskell while the app runs. It installs beside the
-# release, under a name that ends in .dev, and must not be given to others:
-# any program on the phone can have it run code.
+# release, under a name that ends in .dev, and is no use without ghcid: until
+# the first GHCi has connected, adb can have it run any code, and only adb.
 {
   lib,
   buildPackages,
@@ -74,7 +74,15 @@ let
       ./development/host.c
       ./jni.c
     ];
-    packages = packages: [ packages.iserv-proxy ];
+    packages = packages: [
+      # Its own way to serve listens on a port, for one GHCi after another.
+      (buildPackages.haskell.lib.compose.overrideCabal (_: {
+        postPatch = ''
+          substituteInPlace src/IServ/Remote/Interpreter.hs \
+            --replace-fail "(startInterpreter'," "(hook, startInterpreter',"
+        '';
+      }) packages.iserv-proxy)
+    ];
     flags = [
       "-i${./haskell}"
       # See the functions named __wrap in host.c.
@@ -85,8 +93,7 @@ let
     ];
   };
 
-  # GHCi comes over the network, though only from the phone itself, and GHC's
-  # loader cannot have marks in its pointers: see ../iserv-loader.c.
+  # GHC's loader cannot have marks in its pointers: see ../iserv-loader.c.
   developmentManifest = buildPackages.runCommand "AndroidManifest.xml" { } ''
     ${buildPackages.python3}/bin/python3 -I - ${manifest} > $out <<'PYTHON'
     import sys
@@ -95,9 +102,6 @@ let
     android = "http://schemas.android.com/apk/res/android"
     tree.register_namespace("android", android)
     manifest = tree.parse(sys.argv[1]).getroot()
-    permission = tree.Element("uses-permission")
-    permission.set(f"{{{android}}}name", "android.permission.INTERNET")
-    manifest.insert(0, permission)
     manifest.find("application").set(f"{{{android}}}allowNativeHeapPointerTagging", "false")
     print(tree.tostring(manifest, encoding="unicode"))
     PYTHON

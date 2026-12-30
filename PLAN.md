@@ -213,9 +213,12 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
 2. After a save, ghcid has the new code run in the development build. Done:
    the check `feedback-loop` edits an app that uses SQLite and Template
    Haskell, in the emulator.
-3. Only the phone itself can hand code to a development build, and a release
-   cannot be handed any. Done: the same check looks at every address that
-   the development build listens on, and for the interpreter in a release.
+3. Only adb can hand code to a development build, and a release cannot be
+   handed any. A development build listens from its start until the first
+   GHCi connects, under a name that no other machine reaches, and turns away
+   whoever is not adb; for another GHCi it is started again. Done: the same
+   check looks at what the development build listens on, before and after
+   GHCi connects, and for the interpreter in a release.
 4. GHCi cannot use up the workstation's memory. One was once seen to grow to
    13 GB. The cause is unknown: neither killed sessions nor a hundred edits
    in a row on the phone brought it back, and GHC stayed under 400 MB. So
@@ -228,7 +231,6 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
    later.
 6. The GPS app runs its edits on the phone, by `.#gps-ghcid`. Done:
    `bin/phone-check` saw a hundred in a row run there, each within a second
-   of its save, and found GHCi's port on the phone's own address alone. The
-   first start takes about 25 s.
+   of its save. The first start takes about 25 s.
 
 Demo: `nix run .#gps-ghcid test/gps/haskell`, then save an edit.
