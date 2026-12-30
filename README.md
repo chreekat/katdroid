@@ -19,3 +19,13 @@ nix build .#gps-app          # an APK written in Haskell, with SQLite and JNI
 nix build .#test-app         # an APK that calls the Haskell library
 nix build .#gradle-app       # another, with Kotlin and Compose, by Gradle
 ```
+
+To work on an app in Haskell, with a phone that adb reaches:
+
+```sh
+nix run .#gps-ghcid test/gps/haskell  # runs each saved edit in the app
+nix run .#gps-quick test/gps/haskell  # compiles what changed and installs it
+```
+
+`lib.x86_64-linux.haskellApp` makes both for an app of your own: see
+[app/default.nix](app/default.nix), and [test/gps](test/gps) for an example.

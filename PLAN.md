@@ -185,7 +185,7 @@ as well as being called.
    `aeson` and `direct-sqlite` among them. Done: the same check runs a
    program that uses all three, in the emulator.
 3. Haskell calls Android's API through JNI, and Android calls back into
-   Haskell. Done: `test/gps/JNI.hs`, which step 4's app uses on the phone.
+   Haskell. Done: `app/haskell/JNI.hs`, which step 4's app uses on the phone.
 4. An app keeps data in SQLite and shows a GPS position, both from Haskell.
    Done: `bin/phone-check` saw `.#gps-app` show positions on the phone and
    find them again after a restart. They came from Android's network and
@@ -194,3 +194,35 @@ as well as being called.
    so one from another provider may have replaced it at once.
 
 Demo: that app on a phone.
+
+### 6. An edit runs on the phone at once
+
+From a one-line edit to an APK took Nix 30 to 37 s, for an app of a few
+hundred lines. What ghcid gives other Haskell is wanted here too: a change
+runs a second or two after it is saved.
+
+GHC's interpreter can run in another process than GHC. So a development
+build is an app with that interpreter in it, and ghcid sends it the app's
+Haskell after each save. The GHC is the workstation's own, using the
+libraries for the phone, as the one that cross-compiles has no GHCi.
+
+1. An app's Haskell is the same source for a release, compiled, and for
+   development, interpreted; what must be compiled in both, as GHC's
+   interpreter cannot export functions, is katdroid's. Done: `app/`, which
+   the GPS app of milestone 5 is made with.
+2. After a save, ghcid has the new code run in the development build. Done:
+   the check `feedback-loop` edits an app that uses SQLite and Template
+   Haskell, in the emulator.
+3. Only the phone itself can hand code to a development build, and a release
+   cannot be handed any. Done: the same check looks at every address that
+   the development build listens on, and for the interpreter in a release.
+4. GHCi cannot use up the workstation's memory. One was once seen to grow to
+   13 GB, for no cause that was found, so it has a limit and ends with
+   ghcid. Done: the same check has it reach the limit, and kills ghcid.
+5. Where interpreted code is too slow, a compiled app is on the phone
+   sooner than Nix can build one: `.#gps-quick` keeps what GHC made.
+   `bin/phone-check` edits the GPS app and waits for the edit to run.
+6. The GPS app runs its edits on the phone, by `.#gps-ghcid`.
+   `bin/phone-check` does that too, and looks at the addresses there.
+
+Demo: `nix run .#gps-ghcid test/gps/haskell`, then save an edit.
