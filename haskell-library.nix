@@ -38,6 +38,7 @@ buildPackages.runCommand "lib${name}" { } ''
     -outputdir build \
     -optc-I${buildPackages.callPackage ./jni.nix { }} \
     -optl-Wl,-soname,lib${name}.so \
+    -optl-Wl,--strip-all \
     -o $out/lib/lib${name}.so \
     ${toString (map baseNameOf sources)}
 
