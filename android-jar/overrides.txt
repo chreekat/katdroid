@@ -1,9 +1,11 @@
-# Methods that say the contrary of the method they override about null. The
-# text of the API leaves an override out if it differs in nothing else, so
-# these are taken from the Java source beside it, or for java.util from
-# libcore's ojluni/annotations/sdk/nullability.
+# Methods to add to the text of the API, which leaves an override out if it
+# says nothing that the method it overrides does not. Taken from the Java
+# source beside the text.
 #
 # Each class is followed by its methods, as they would be in the text.
+
+# These say the contrary about null. For java.util that is from libcore's
+# ojluni/annotations/sdk/nullability.
 android.content.ContextWrapper
     method @Nullable public android.view.Display getDisplay();
 android.graphics.drawable.AdaptiveIconDrawable
@@ -42,3 +44,171 @@ java.util.concurrent.ConcurrentHashMap
     method public boolean containsValue(@NonNull Object);
     method @Nullable public V get(@NonNull Object);
     method @Nullable public V remove(@NonNull Object);
+
+# Without these, R8 takes an unused object for one that need not be made.
+android.app.backup.BackupDataInput
+    method protected void finalize() throws java.lang.Throwable;
+android.app.backup.BackupDataOutput
+    method protected void finalize() throws java.lang.Throwable;
+android.app.usage.NetworkStats
+    method protected void finalize() throws java.lang.Throwable;
+android.bluetooth.BluetoothAdapter
+    method protected void finalize() throws java.lang.Throwable;
+android.bluetooth.BluetoothHeadset
+    method protected void finalize() throws java.lang.Throwable;
+android.bluetooth.BluetoothSocket
+    method protected void finalize() throws java.lang.Throwable;
+android.content.ContentProviderClient
+    method protected void finalize() throws java.lang.Throwable;
+android.content.ContentQueryMap
+    method protected void finalize() throws java.lang.Throwable;
+android.content.res.AssetManager.AssetInputStream
+    method protected void finalize() throws java.lang.Throwable;
+android.content.res.AssetManager
+    method protected void finalize() throws java.lang.Throwable;
+android.content.res.loader.ResourcesProvider
+    method protected void finalize() throws java.lang.Throwable;
+android.database.CursorWindow
+    method protected void finalize() throws java.lang.Throwable;
+android.database.sqlite.SQLiteCursor
+    method protected void finalize();
+android.database.sqlite.SQLiteDatabase
+    method protected void finalize() throws java.lang.Throwable;
+android.drm.DrmManagerClient
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.BitmapRegionDecoder
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.Camera
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.DrawFilter
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.ImageDecoder
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.Interpolator
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.MaskFilter
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.Movie
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.NinePatch
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.PathEffect
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.PathMeasure
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.Picture
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.Region
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.RegionIterator
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.SurfaceTexture
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.pdf.PdfDocument
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.pdf.PdfRenderer.Page
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.pdf.PdfRenderer
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.pdf.PdfRendererPreV.Page
+    method protected void finalize() throws java.lang.Throwable;
+android.graphics.pdf.PdfRendererPreV
+    method protected void finalize() throws java.lang.Throwable;
+android.hardware.HardwareBuffer
+    method protected void finalize() throws java.lang.Throwable;
+android.hardware.SensorDirectChannel
+    method protected void finalize() throws java.lang.Throwable;
+android.hardware.camera2.DngCreator
+    method protected void finalize() throws java.lang.Throwable;
+android.hardware.usb.UsbDeviceConnection
+    method protected void finalize() throws java.lang.Throwable;
+android.hardware.usb.UsbRequest
+    method protected void finalize() throws java.lang.Throwable;
+android.media.FaceDetector
+    method protected void finalize() throws java.lang.Throwable;
+android.media.ImageReader
+    method protected void finalize() throws java.lang.Throwable;
+android.media.ImageWriter
+    method protected void finalize() throws java.lang.Throwable;
+android.media.MediaDrm
+    method protected void finalize() throws java.lang.Throwable;
+android.media.MediaMetadataRetriever
+    method protected void finalize() throws java.lang.Throwable;
+android.media.MediaMuxer
+    method protected void finalize() throws java.lang.Throwable;
+android.media.midi.MidiDevice.MidiConnection
+    method protected void finalize() throws java.lang.Throwable;
+android.media.midi.MidiDevice
+    method protected void finalize() throws java.lang.Throwable;
+android.media.midi.MidiInputPort
+    method protected void finalize() throws java.lang.Throwable;
+android.media.midi.MidiOutputPort
+    method protected void finalize() throws java.lang.Throwable;
+android.mtp.MtpDevice
+    method protected void finalize() throws java.lang.Throwable;
+android.net.IpSecManager.SecurityParameterIndex
+    method protected void finalize() throws java.lang.Throwable;
+android.net.IpSecManager.UdpEncapsulationSocket
+    method protected void finalize() throws java.lang.Throwable;
+android.net.IpSecTransform
+    method protected void finalize() throws java.lang.Throwable;
+android.net.TetheringManager
+    method protected void finalize() throws java.lang.Throwable;
+android.net.rtp.AudioGroup
+    method protected void finalize() throws java.lang.Throwable;
+android.net.rtp.RtpStream
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.WifiManager.LocalOnlyHotspotReservation
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.WifiManager.MulticastLock
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.WifiManager.WifiLock
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.aware.DiscoverySession
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.aware.WifiAwareSession
+    method protected void finalize() throws java.lang.Throwable;
+android.net.wifi.p2p.WifiP2pManager.Channel
+    method protected void finalize() throws java.lang.Throwable;
+android.opengl.GLSurfaceView
+    method protected void finalize() throws java.lang.Throwable;
+android.os.MessageQueue
+    method protected void finalize() throws java.lang.Throwable;
+android.os.Parcel
+    method protected void finalize() throws java.lang.Throwable;
+android.os.ParcelFileDescriptor
+    method protected void finalize() throws java.lang.Throwable;
+android.os.PerformanceHintManager.Session
+    method protected void finalize() throws java.lang.Throwable;
+android.os.PowerManager.WakeLock
+    method protected void finalize() throws java.lang.Throwable;
+android.renderscript.Allocation
+    method protected void finalize() throws java.lang.Throwable;
+android.renderscript.BaseObj
+    method protected void finalize() throws java.lang.Throwable;
+android.renderscript.RenderScript
+    method protected void finalize() throws java.lang.Throwable;
+android.renderscript.ScriptGroup.Closure
+    method protected void finalize() throws java.lang.Throwable;
+android.view.InputQueue
+    method protected void finalize() throws java.lang.Throwable;
+android.view.KeyCharacterMap
+    method protected void finalize() throws java.lang.Throwable;
+android.view.MotionEvent
+    method protected void finalize() throws java.lang.Throwable;
+android.view.Surface
+    method protected void finalize() throws java.lang.Throwable;
+android.view.SurfaceControl
+    method protected void finalize() throws java.lang.Throwable;
+android.view.SurfaceControlViewHost
+    method protected void finalize() throws java.lang.Throwable;
+android.view.VelocityTracker
+    method protected void finalize() throws java.lang.Throwable;
+android.view.animation.Animation
+    method protected void finalize() throws java.lang.Throwable;
+android.view.textservice.SpellCheckerSession
+    method protected void finalize() throws java.lang.Throwable;
+dalvik.system.DexFile
+    method protected void finalize() throws java.lang.Throwable;
+java.io.RandomAccessFile
+    method protected void finalize() throws java.lang.Throwable;

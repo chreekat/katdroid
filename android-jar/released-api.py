@@ -33,7 +33,7 @@ def read_overrides(path):
     for line in open(path):
         if line.startswith("    "):
             methods[name].append(line)
-        elif not line.startswith("#"):
+        elif line.strip() and not line.startswith("#"):
             name = line.strip()
             methods[name] = []
     return methods
