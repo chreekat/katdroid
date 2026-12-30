@@ -99,6 +99,7 @@ runCommand "android-sdk"
   }
   ''
     jar() {
+      cp -r --no-preserve=mode ${androidJar.notices} "$1/NOTICES"
       find "$1" -exec touch -h -d 1980-01-01T00:00:00Z {} +
       (cd "$1" && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$2")
     }

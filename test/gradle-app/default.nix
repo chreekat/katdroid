@@ -6,6 +6,7 @@
   aapt,
   gradle_9,
   jdk21_headless,
+  spdx-license-list-data,
   # What ANDROID_HOME points at.
   androidSdk,
   # The Haskell library the app calls: ../jni.
@@ -31,6 +32,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mkdir -p app/src/main/java
     cp -r --no-preserve=mode ${answer}/java/. app/src/main/java
     cp -r --no-preserve=mode ${answer}/lib app/src/main/jniLibs
+    cp -r --no-preserve=mode ${answer}/assets app/src/main/assets
+    # Of AndroidX, Compose and Kotlin's library.
+    cp ${spdx-license-list-data.text}/text/Apache-2.0.txt app/src/main/assets/licenses
     cp ${../test.keystore} test.keystore
     export ANDROID_USER_HOME=$TMPDIR/android
   '';

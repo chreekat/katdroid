@@ -68,7 +68,7 @@
             ];
           in
           pkgs.runCommand "libanswer" { } ''
-            mkdir -p $out/lib build
+            mkdir -p $out/lib $out/licenses build
             ${cross.haskellPackages.ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc \
               -shared -flink-rts -threaded -no-hs-main -O1 \
               -outputdir build \
@@ -115,6 +115,20 @@
             fi
             grep -qx katdroid_answer provided
             grep -qx hs_init provided
+
+            # Those of all that is now in the libraries.
+            license() {
+              mkdir $out/licenses/$1
+              cp -r --no-preserve=mode "''${@:2}" $out/licenses/$1
+            }
+            for source in ${cross.gmp.src} ${cross.libffi.src}; do tar xf $source; done
+            license gmp gmp-*/COPYING*
+            license libffi libffi-*/LICENSE
+            license numactl ${cross.numactl.src}/LICENSE*
+            license ghc ${cross.haskellPackages.ghc.src}/LICENSE
+            for package in base ghc-bignum ghc-internal ghc-prim; do
+              license $package ${cross.haskellPackages.ghc.src}/libraries/$package/LICENSE
+            done
           '';
         # What an app is compiled against: the classes of Android's API,
         # empty, and the platform's resources.
