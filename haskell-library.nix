@@ -18,6 +18,8 @@
   packages ? (_: [ ]),
   # C functions that it must have for the app to call.
   exports,
+  # Further flags for GHC.
+  flags ? [ ],
 }:
 let
   ghc = haskellPackages.ghcWithPackages packages;
@@ -28,19 +30,24 @@ let
     libffi
     numactl
   ];
+  # Compiles in the current directory, where what GHC makes stays, to the file
+  # given. More flags can follow it.
+  compile = output: ''
+    mkdir -p build
+    ${lib.concatMapStrings (source: "ln -sf ${source} ${baseNameOf source}\n") sources}
+    ${ghc}/bin/${stdenv.hostPlatform.config}-ghc \
+      -shared -flink-rts -threaded -no-hs-main -O1 \
+      -fexternal-interpreter -pgmi ${callPackage ./run-splices.nix { }} \
+      -outputdir build \
+      -optc-I${buildPackages.callPackage ./jni.nix { }} \
+      -optl-Wl,-soname,lib${name}.so \
+      -optl-Wl,--strip-all \
+      -o ${output} \
+      ${toString (map baseNameOf sources ++ flags)}'';
 in
-buildPackages.runCommand "lib${name}" { } ''
-  mkdir -p $out/lib $out/licenses build
-  ${lib.concatMapStrings (source: "ln -s ${source} ${baseNameOf source}\n") sources}
-  ${ghc}/bin/${stdenv.hostPlatform.config}-ghc \
-    -shared -flink-rts -threaded -no-hs-main -O1 \
-    -fexternal-interpreter -pgmi ${callPackage ./run-splices.nix { }} \
-    -outputdir build \
-    -optc-I${buildPackages.callPackage ./jni.nix { }} \
-    -optl-Wl,-soname,lib${name}.so \
-    -optl-Wl,--strip-all \
-    -o $out/lib/lib${name}.so \
-    ${toString (map baseNameOf sources)}
+buildPackages.runCommand "lib${name}" { passthru = { inherit compile; }; } ''
+  mkdir -p $out/lib $out/licenses
+  ${compile "$out/lib/lib${name}.so"}
 
   needed() {
     ${tool "readelf"} -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p'

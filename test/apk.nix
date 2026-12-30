@@ -19,6 +19,8 @@
   minApiLevel,
   # The Android the app is made for.
   targetApiLevel,
+  # Further flags for aapt2 link.
+  linkFlags ? [ ],
 }:
 let
   # d8 is one of R8's entry points.
@@ -26,21 +28,23 @@ let
     url = "https://dl.google.com/android/maven2/com/android/tools/r8/9.6.3/r8-9.6.3.jar";
     hash = "sha256-G2oa4uCIx4ISVsceHl33sNCx5O05e+3neb/hFnVIlaw=";
   };
+  sign = "${lib.getExe apksigner} sign --ks ${./test.keystore} --ks-pass pass:katdroid";
 in
 runCommand "${name}.apk"
   {
     nativeBuildInputs = [
       jdk_headless
       aapt
-      apksigner
       zip
       python3
     ];
+    # For one made from this one.
+    passthru = { inherit sign; };
   }
   ''
     aapt2 link -o app.apk --manifest ${source}/AndroidManifest.xml -I ${androidJar} \
       --min-sdk-version ${minApiLevel} --target-sdk-version ${targetApiLevel} \
-      --version-code 1 --version-name 1
+      --version-code 1 --version-name 1${lib.concatMapStrings (flag: " ${flag}") linkFlags}
 
     mkdir classes
     javac -source 8 -target 8 -Xlint:-options -bootclasspath ${androidJar} -d classes \
@@ -64,5 +68,5 @@ runCommand "${name}.apk"
     assert (info.header_offset + 30 + name + extra) % 4 == 0
     PYTHON
 
-    apksigner sign --ks ${./test.keystore} --ks-pass pass:katdroid --out $out app.apk
+    ${sign} --out $out app.apk
   ''
