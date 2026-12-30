@@ -108,7 +108,7 @@ Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 6. A program and a Haskell library run on a phone. Done, from a shell on a
    Pixel 6a (Android 17, API 37): `hello` prints its greeting, and a C
    program that loads `.#haskell-library` gets 42 from `katdroid_answer`.
-   Not yet from inside an APK.
+   And from inside an APK: see milestone 3.
 
 Demo: the closure of `.#ghc` holds no binary that was not built here or in
 nixpkgs from source.
@@ -130,8 +130,8 @@ that this milestone needs no SDK directory and no Maven mirror in Nix.
 
 1. A test app: one activity that shows what `katdroid_answer` returns,
    built in Nix against Google's `android.jar`, which stays out of the
-   cache. Builds: `.#test-app`. Not yet run on a phone, which will also be
-   the first Haskell from inside an APK.
+   cache. Done: `.#test-app` runs on the same phone and shows
+   `katdroid_answer(0) = 42`.
 2. Stub classes from the API text. Checked by listing every class and
    member of ours and of Google's jar for the same API level.
 3. The platform's resources, compiled and added to the jar. Checked by
