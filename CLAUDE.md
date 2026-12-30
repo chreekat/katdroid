@@ -1,0 +1,16 @@
+# Working on katdroid
+
+PLAN.md is the plan and the record of where it stands. Take the next step
+that is not done, and mark it done there once its check has passed: a step
+is done when its check passed, not when it builds.
+
+Most checks run anywhere Nix does: builds, `nix flake check`, comparisons
+with Google's SDK (`google` in flake.nix, never cached). A check on the
+phone needs the workstation the phone is plugged into, where
+`nix develop -c bin/phone-check` runs the test app and checks its answer.
+A cloud session that reaches such a check pushes its branch and the APK
+alone (`cachix push katdroid "$(nix build --no-link --print-out-paths
+.#test-app)"`), and ends by asking for that run, naming the branch.
+
+After changing the toolchain, fill the cache with `bin/cache-push` from the
+dev shell.

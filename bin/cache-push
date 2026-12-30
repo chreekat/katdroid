@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Not test-app: its build closure holds Google's SDK.
 outputs=(bionic cc hello ghc haskell-library)
 installables=("${outputs[@]/#/path:.#}")
 
