@@ -1,11 +1,17 @@
 # Android's API as classes whose methods only throw, one for each public
 # class of the platform, made from AOSP's own description of the API.
 {
+  lib,
   runCommand,
   python3,
   jdk_headless,
   metalava,
   sources,
+  # The repositories whose part of the API to take. Nothing else can be in
+  # what that part mentions.
+  repositories ? [ "." ],
+  # Java files of further classes.
+  extraClasses ? [ ],
 }:
 runCommand "android-stubs"
   {
@@ -21,7 +27,7 @@ runCommand "android-stubs"
   ''
     mkdir api annotations $out
     python3 -I ${./released-api.py} ${sources.flags} ${./overrides.txt} api \
-      $(find ${sources.apiText} -name current.txt | LC_ALL=C sort)
+      $(cd ${sources.apiText} && find ${toString repositories} -name current.txt -printf "$PWD/%p\n" | LC_ALL=C sort)
     metalava --quiet --source-files api/* --stubs stubs \
       --include-annotations \
       --force-convert-to-warning-nullability-annotations '+*:-android.*:+android.icu.*:-dalvik.*' \
@@ -34,7 +40,7 @@ runCommand "android-stubs"
       javac -proc:none -nowarn -Xlint:-options -source 8 -target 8 -d $out "$@"
     }
     find stubs annotations -name '*.java' > files
-    compile -bootclasspath "" @files
+    compile -bootclasspath "" @files ${lib.escapeShellArgs extraClasses}
     # Not for apps to use: AndroidX has annotations for them.
     find annotations -name '*.java' -exec sed -i 's/^public @interface/@interface/' {} +
     compile -bootclasspath $out $(find annotations -name '*.java')

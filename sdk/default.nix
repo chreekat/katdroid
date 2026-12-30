@@ -1,0 +1,135 @@
+# What the Android Gradle plugin looks for under ANDROID_HOME, with nothing
+# of Google's SDK.
+{
+  lib,
+  runCommand,
+  writeText,
+  writeShellScript,
+  jdk_headless,
+  zip,
+  aapt,
+  android-tools,
+  androidJar,
+}:
+let
+  apiLevel = "36";
+  # The version the plugin asks for unless a project names another. An app
+  # compiled for this API level builds with them whatever they are.
+  buildToolsVersion = "36.0.0";
+
+  # How the plugin knows a package. It would write this file itself for a
+  # package that lacks it, which it cannot in the Nix store.
+  package =
+    {
+      path,
+      name,
+      # Of three numbers.
+      version,
+      details,
+    }:
+    writeText "package.xml" ''
+      <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <common:repository
+          xmlns:common="http://schemas.android.com/repository/android/common/02"
+          xmlns:generic="http://schemas.android.com/repository/android/generic/02"
+          xmlns:sdk="http://schemas.android.com/sdk/android/repo/repository2/03"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <localPackage path="${path}" obsolete="false">
+          ${details}
+          <revision>
+            <major>${lib.versions.major version}</major>
+            <minor>${lib.versions.minor version}</minor>
+            <micro>${lib.versions.patch version}</micro>
+          </revision>
+          <display-name>${name}, from katdroid</display-name>
+        </localPackage>
+      </common:repository>
+    '';
+
+  platform = package {
+    path = "platforms;android-${apiLevel}";
+    name = "Android API ${apiLevel}";
+    version = "1.0.0";
+    details = ''
+      <type-details xsi:type="sdk:platformDetailsType">
+            <api-level>${apiLevel}</api-level>
+            <extension-level>17</extension-level>
+            <base-extension>true</base-extension>
+            <layoutlib api="15"/>
+          </type-details>'';
+  };
+  buildTools = package {
+    path = "build-tools;${buildToolsVersion}";
+    name = "Build tools";
+    version = buildToolsVersion;
+    details = ''<type-details xsi:type="generic:genericDetailsType"/>'';
+  };
+  # The plugin wants these too, if only to say that they are missing.
+  platformTools = package {
+    path = "platform-tools";
+    name = "Platform tools";
+    version = lib.versions.pad 3 android-tools.version;
+    details = ''<type-details xsi:type="generic:genericDetailsType"/>'';
+  };
+
+  # The plugin takes the build tools for broken unless these are there, and
+  # does without them: it has aapt2 from Maven, and aligns an APK itself.
+  absent = [
+    "aapt"
+    "aidl"
+    "dexdump"
+    "split-select"
+    "zipalign"
+  ];
+  absentTool = writeShellScript "absent-tool" ''
+    echo "katdroid's Android SDK has no $(basename "$0") yet" >&2
+    exit 1
+  '';
+in
+runCommand "android-sdk"
+  {
+    nativeBuildInputs = [
+      jdk_headless
+      zip
+    ];
+    meta = {
+      description = "The directory that Gradle builds Android apps with, without Google's SDK";
+      inherit (androidJar.meta) homepage license;
+    };
+  }
+  ''
+    jar() {
+      find "$1" -exec touch -h -d 1980-01-01T00:00:00Z {} +
+      (cd "$1" && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$2")
+    }
+
+    platform=$out/platforms/android-${apiLevel}
+    mkdir -p $platform
+    cp ${platform} $platform/package.xml
+    ln -s ${androidJar}/android.jar $platform
+    cp -r --no-preserve=mode ${androidJar.coreStubs} core
+    jar core $platform/core-for-system-modules.jar
+    cat > $platform/build.prop <<END
+    ro.build.version.sdk=${apiLevel}
+    ro.build.version.codename=REL
+    END
+
+    tools=$out/build-tools/${buildToolsVersion}
+    mkdir -p $tools
+    cp ${buildTools} $tools/package.xml
+    echo Pkg.Revision=${buildToolsVersion} > $tools/source.properties
+    ln -s ${lib.getExe' aapt "aapt2"} $tools
+    for tool in ${toString absent}; do
+      install -m 755 ${absentTool} $tools/$tool
+    done
+    mkdir lambda
+    javac -proc:none -nowarn -Xlint:-options -source 8 -target 8 -d lambda \
+      -bootclasspath ${androidJar.coreStubs} \
+      $(find ${androidJar.lambdaStubs} -name '*.java')
+    jar lambda $tools/core-lambda-stubs.jar
+
+    mkdir $out/platform-tools
+    cp ${platformTools} $out/platform-tools/package.xml
+    echo Pkg.Revision=${lib.versions.pad 3 android-tools.version} > $out/platform-tools/source.properties
+    ln -s ${android-tools}/bin/{adb,fastboot} $out/platform-tools
+  ''
