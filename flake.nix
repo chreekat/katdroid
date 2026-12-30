@@ -159,6 +159,8 @@
         packages = [
           # For bin/cache-push
           pkgs.cachix
+          # For bin/phone-check
+          pkgs.android-tools
         ];
       };
     };

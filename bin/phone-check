@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Installs the test app on the phone adb sees, opens it, and checks the
+# answer it logs. Run from the dev shell, on the machine the phone is
+# plugged into. Leaves a screenshot, whose path it prints, for checking the
+# screen by eye.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+apk=$(nix build --accept-flake-config --no-link --print-out-paths path:.#test-app)
+adb install -r "$apk"
+
+# A fresh process, whose log alone is read, so an earlier run's answer
+# cannot pass for this one's.
+adb shell am start -S -W -n katdroid.answer/.MainActivity
+pid=$(adb shell pidof katdroid.answer)
+
+answer=
+for _ in $(seq 20); do
+    answer=$(adb logcat -d --pid="$pid" -s katdroid:I | grep -o 'katdroid_answer(0) = .*' || true)
+    [ -n "$answer" ] && break
+    sleep 0.5
+done
+
+screenshot=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/phone-check.png
+mkdir -p "$(dirname "$screenshot")"
+adb exec-out screencap -p > "$screenshot"
+echo "screenshot: $screenshot"
+
+if [ "$answer" != "katdroid_answer(0) = 42" ]; then
+    echo "expected katdroid_answer(0) = 42, got: ${answer:-nothing}"
+    adb logcat -d --pid="$pid" | tail -30
+    exit 1
+fi
+echo "$answer"
