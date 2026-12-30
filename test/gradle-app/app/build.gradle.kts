@@ -25,6 +25,10 @@ android {
 
     buildFeatures { compose = true }
 
+    // The list of dependencies in the signature is encrypted for Google Play,
+    // otherwise in each build.
+    dependenciesInfo { includeInApk = false }
+
     buildTypes {
         release {
             isMinifyEnabled = true
