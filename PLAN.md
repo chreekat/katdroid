@@ -185,9 +185,11 @@ as well as being called.
    `aeson` and `direct-sqlite` among them. Done: the same check runs a
    program that uses all three, in the emulator.
 3. Haskell calls Android's API through JNI, and Android calls back into
-   Haskell. Awaits the phone: `test/gps/JNI.hs`, which step 4 uses.
+   Haskell. Done: `test/gps/JNI.hs`, which step 4's app uses on the phone.
 4. An app keeps data in SQLite and shows a GPS position, both from Haskell.
-   Awaits the phone: `.#gps-app`, which `bin/phone-check` opens twice, the
-   second time to see what the first kept.
+   Done but for GPS: `bin/phone-check` saw `.#gps-app` show positions on the
+   phone and find them again after a restart, all of them from Android's
+   network and fused providers. One from the GPS provider, which the app
+   shows as "from gps", has not been seen.
 
 Demo: that app on a phone.
