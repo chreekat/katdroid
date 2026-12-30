@@ -187,9 +187,10 @@ as well as being called.
 3. Haskell calls Android's API through JNI, and Android calls back into
    Haskell. Done: `test/gps/JNI.hs`, which step 4's app uses on the phone.
 4. An app keeps data in SQLite and shows a GPS position, both from Haskell.
-   Done but for GPS: `bin/phone-check` saw `.#gps-app` show positions on the
-   phone and find them again after a restart, all of them from Android's
-   network and fused providers. One from the GPS provider, which the app
-   shows as "from gps", has not been seen.
+   Done: `bin/phone-check` saw `.#gps-app` show positions on the phone and
+   find them again after a restart. They came from Android's network and
+   fused providers. None from the GPS provider was seen, outside either,
+   though the app asks every provider: it shows only the newest position,
+   so one from another provider may have replaced it at once.
 
 Demo: that app on a phone.
