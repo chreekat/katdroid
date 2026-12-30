@@ -111,13 +111,12 @@
             grep -qx katdroid_answer provided
             grep -qx hs_init provided
           '';
-        # What an app is compiled against: Android's API as empty classes.
-        android-stubs = pkgs.callPackage ./android-jar {
-          metalava = pkgs.callPackage ./android-jar/metalava.nix { };
-        };
+        # What an app is compiled against: the classes of Android's API,
+        # empty, and the platform's resources.
+        android-jar = pkgs.callPackage ./android-jar { };
         # An app that shows what the Haskell library answers.
         test-app = pkgs.callPackage ./test/app {
-          androidJar = googleAndroidJar;
+          androidJar = "${self.packages.${system}.android-jar}/android.jar";
           cc = cross.stdenv.cc;
           haskellLibrary = self.packages.${system}.haskell-library;
           minApiLevel = "30";
@@ -161,8 +160,8 @@
             touch $out
           '';
 
-        # The stubs offer an app what Google's do, but for the differences
-        # listed here, none of which the text of the API tells of.
+        # An app can call on our android.jar as on Google's, but for the
+        # differences listed here, which the text of the API does not tell of.
         android-api =
           pkgs.runCommand "android-api"
             {
@@ -176,14 +175,52 @@
                 # Google's say that null has been possible only recently,
                 # which makes it a warning in Kotlin and not an error.
                 ^. android/media/MediaCodecInfo\$CodecCapabilities get(Audio|Encoder|Video)Capabilities\(.*Nullable;
+                # The text leaves out a method declared again only to say
+                # more of null, so what the parent class says holds. That
+                # makes these errors in Kotlin, and not with Google's:
+                # reading ColorStateListDrawable's constantState.newDrawable()
+                # as never null, and AnimatedStateListDrawable.applyTheme(null).
+                ^\+ .* \(inherited\) (parameters |@.*(NonNull|Nullable);)
+                # Of methods of a deprecated class: using the class warns,
+                # calling them does not.
+                ^\+ .* \(inherited\) (deprecated|@Ljava/lang/Deprecated;)
+                # A subclass that lacks the method compiles.
+                ^\+ java/util/AbstractSequentialList listIterator\(I\).* \(inherited\) abstract$
               '';
             }
             ''
               java ${./android-jar/CompareApi.java} \
-                ${self.packages.${system}.android-stubs}/android.jar ${googleAndroidJar} > differences || true
+                ${self.packages.${system}.android-jar}/android.jar ${googleAndroidJar} > differences || true
               grep -v '^ *#' $known > patterns
               if grep -vEf patterns differences; then exit 1; fi
               [ -s differences ]
+              touch $out
+            '';
+
+        # The resources have the names, ids and visibility of Google's, and
+        # the same values and files, but for translations: ours has those of
+        # more countries, and some of Google's are worded anew.
+        android-resources =
+          pkgs.runCommand "android-resources"
+            {
+              nativeBuildInputs = [
+                pkgs.aapt
+                pkgs.unzip
+              ];
+            }
+            ''
+              resources() {
+                aapt2 dump resources "$1" | grep -E '^ *(type|resource) |^ *\(\) '
+              }
+              files() {
+                unzip -Z1 "$1" | grep -E '^(res|assets)/.*[^/]$' | grep -v '^res/raw-rm/' | LC_ALL=C sort
+              }
+              resources ${self.packages.${system}.android-jar}/android.jar > ours
+              resources ${googleAndroidJar} > theirs
+              files ${self.packages.${system}.android-jar}/android.jar >> ours
+              files ${googleAndroidJar} >> theirs
+              [ $(grep -c '^ *resource ' theirs) -gt 10000 ]
+              diff ours theirs
               touch $out
             '';
       };

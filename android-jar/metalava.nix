@@ -43,7 +43,12 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "Reads and writes descriptions of Android's API";
     homepage = "https://android.googlesource.com/platform/tools/metalava/";
-    license = lib.licenses.asl20;
+    # The others are of libraries it comes with.
+    license = [
+      lib.licenses.asl20
+      lib.licenses.bsd3
+      lib.licenses.mit
+    ];
     sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
     mainProgram = "metalava";
   };
