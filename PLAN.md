@@ -132,16 +132,18 @@ that this milestone needs no SDK directory and no Maven mirror in Nix.
    built in Nix against Google's `android.jar`, which stays out of the
    cache. Done: `.#test-app` runs on the same phone and shows
    `katdroid_answer(0) = 42`.
-2. Stub classes from the API text. Checked by listing every class and
-   member of ours and of Google's jar for the same API level.
+2. Stub classes from the API text. Done: `.#android-stubs`. The check
+   `android-api` in `nix flake check` compares every class and member with
+   Google's jar for the same API level, and lists the few differences.
 3. The platform's resources, compiled and added to the jar. Checked by
    comparing resource names and ids with Google's.
 4. The test app builds against our jar alone, and runs on the phone.
 
-Not known yet: whether all the API text is in the source repositories (the
-merged file in `prebuilts/sdk` sits beside a notice with the SDK license);
-how hard it is to compile stubs of `java.lang` with a stock `javac`; what
-of Soong's preprocessing the resources need.
+The text is taken from `android-16.0.0_r2`, the release that is API level
+36, whichever release bionic comes from. It also lists API that the release
+did not turn on, which `build/release` tells apart.
+
+Not known yet: what of Soong's preprocessing the resources need.
 
 Demo: the test app on a phone, built with nothing of Google's SDK.
 

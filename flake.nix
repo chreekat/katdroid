@@ -6,7 +6,9 @@
   # Holds what this flake builds; bin/cache-push fills it.
   nixConfig = {
     extra-substituters = [ "https://katdroid.cachix.org" ];
-    extra-trusted-public-keys = [ "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w=" ];
+    extra-trusted-public-keys = [
+      "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w="
+    ];
   };
 
   outputs =
@@ -33,6 +35,7 @@
             includeEmulator = false;
             includeSystemImages = false;
           };
+      googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
       overlays.default = import ./overlay.nix;
@@ -108,9 +111,13 @@
             grep -qx katdroid_answer provided
             grep -qx hs_init provided
           '';
+        # What an app is compiled against: Android's API as empty classes.
+        android-stubs = pkgs.callPackage ./android-jar {
+          metalava = pkgs.callPackage ./android-jar/metalava.nix { };
+        };
         # An app that shows what the Haskell library answers.
         test-app = pkgs.callPackage ./test/app {
-          androidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
+          androidJar = googleAndroidJar;
           cc = cross.stdenv.cc;
           haskellLibrary = self.packages.${system}.haskell-library;
           minApiLevel = "30";
@@ -153,12 +160,41 @@
             done
             touch $out
           '';
+
+        # The stubs offer an app what Google's do, but for the differences
+        # listed here, none of which the text of the API tells of.
+        android-api =
+          pkgs.runCommand "android-api"
+            {
+              nativeBuildInputs = [ pkgs.jdk25_headless ];
+              known = pkgs.writeText "known-differences" ''
+                # For Android's own view inspector, which looks on the phone.
+                @Landroid/view/ViewDebug\$
+                # These override methods that the parent class hides from
+                # apps, and the text leaves them out.
+                ^\+ android/net/.*NetworkSpecifier (canBeSatisfiedBy|redact)\(
+                # Google's say that null has been possible only recently,
+                # which makes it a warning in Kotlin and not an error.
+                ^. android/media/MediaCodecInfo\$CodecCapabilities get(Audio|Encoder|Video)Capabilities\(.*Nullable;
+              '';
+            }
+            ''
+              java ${./android-jar/CompareApi.java} \
+                ${self.packages.${system}.android-stubs}/android.jar ${googleAndroidJar} > differences || true
+              grep -v '^ *#' $known > patterns
+              if grep -vEf patterns differences; then exit 1; fi
+              [ -s differences ]
+              touch $out
+            '';
       };
 
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           # For bin/cache-push
           pkgs.cachix
+          # For bin/maven-lock
+          pkgs.jq
+          pkgs.maven
           # For bin/phone-check
           pkgs.android-tools
         ];
