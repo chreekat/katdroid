@@ -18,9 +18,11 @@ install() {
 }
 
 # Starts the app of flake output $1, whose package is $2, and waits up to $4
-# seconds for a line in its log that matches $3.
+# seconds for a line in its log that matches $3, which it leaves in $answer.
+answer=
 check() {
-    local output=$1 package=$2 wanted=$3 seconds=$4 pid focus answer=
+    local output=$1 package=$2 wanted=$3 seconds=$4 pid focus failure
+    answer=
 
     # A fresh process, whose log alone is read, so an earlier run's answer
     # cannot pass for this one's.
@@ -44,6 +46,12 @@ check() {
     fi
     echo "$answer"
 
+    failure=$(adb logcat -d --pid="$pid" -s katdroid:I | grep 'failed: ' || true)
+    if [ -n "$failure" ]; then
+        echo "$failure"
+        return 1
+    fi
+
     # An app can log the answer and crash as it draws, or be behind the lock
     # screen.
     if [ "$(adb shell pidof "$package")" != "$pid" ]; then
@@ -62,13 +70,24 @@ answers() {
     install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10
 }
 
-# Then once more, for what the first run kept. The wait is for the first
-# position, which any of the phone's ways to know it may give.
+# Then once more, for what the first run kept: at least as many positions as it
+# had when its answer was read. The wait is for the first position, which any
+# of the phone's ways to know it may give.
 gps() {
-    install gps-app \
-        && check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 \
-        && check gps-app katdroid.gps 'kept from before: [1-9][0-9]*$' 10
+    local kept
+    install gps-app || return
+    check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 || return
+    kept=${answer##* }
+    check gps-app katdroid.gps 'kept from before: [0-9]+$' 10 || return
+    if [ "${answer##* }" -lt "$kept" ]; then
+        echo "the first run kept $kept"
+        return 1
+    fi
 }
+
+# All of them first, so that the phone is not left waiting for a build.
+# One that does not build fails in its turn.
+nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,gps-app} || true
 
 failed=()
 for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" gps; do
