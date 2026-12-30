@@ -64,6 +64,11 @@ buildPackages.runCommand "feedback-loop"
     sed -i 's/"version 1/"version 2/' modules/App.hs
     await "version 2: 3.75" answers
 
+    # What ghcid does when a file is saved while code runs.
+    kill -INT -- "-$(ps -o pgid= -p $(pgrep -f -- --interactive | head -n 1) | tr -d ' ')"
+    sed -i 's/"version 2/"version 3/' modules/App.hs
+    await "version 3: 3.75" answers
+
     # GHCi is not left behind, and the app does not keep another one waiting.
     pkill -KILL -x ghcid
     for _ in $(seq 100); do pgrep -f -- --interactive > /dev/null || break; sleep 0.1; done
@@ -75,9 +80,9 @@ buildPackages.runCommand "feedback-loop"
     # Nor does it take all the memory there is.
     start
     cd modules
-    KATDROID_GHCI_MEMORY=20m timeout 60 ${lib.getExe app.ghci} < /dev/null > ../ghcid.log 2>&1 || true
+    KATDROID_GHCI_MEMORY=100 timeout 60 ${lib.getExe app.ghci} < /dev/null > ../ghcid.log 2>&1 || true
     cd ..
-    grep -E 'heap (overflow|exhausted)' ghcid.log || fail "does not say that memory ran out"
+    grep 'more than 100 MB of memory' ghcid.log || fail "does not say that memory ran out"
 
     # A release has neither the interpreter nor what lets a debugger in; the
     # same looks find both in the development build.
