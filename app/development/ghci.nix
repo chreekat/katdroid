@@ -47,9 +47,12 @@ buildPackages.writeShellScriptBin "katdroid-ghci" ''
   # GHC was once seen to take all of a machine's memory, for no known cause.
   # Its own limit, +RTS -M, can leave it waiting for ever without a word.
   limit=''${KATDROID_GHCI_MEMORY:-4096}
-  while sleep 0.5 && read -r _ pages _ 2> /dev/null < /proc/$ghc/statm; do
-    # Pages of 4 KiB.
-    if [ $((pages / 256)) -gt "$limit" ]; then
+  while sleep 0.5 && status=$(cat /proc/$ghc/status 2> /dev/null); do
+    kilobytes=0
+    while read -r key value _; do
+      case $key in VmRSS: | VmSwap:) kilobytes=$((kilobytes + value)) ;; esac
+    done <<< "$status"
+    if [ $((kilobytes / 1024)) -gt "$limit" ]; then
       echo "katdroid-ghci: stopped GHC, as it took more than $limit MB of memory (KATDROID_GHCI_MEMORY)" \
         | tee "''${KATDROID_GHCI_LOG:-/dev/null}" >&2
       kill -KILL $ghc
