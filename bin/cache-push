@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Never a check: some compare with Google's SDK.
-outputs=(bionic cc hello ghc haskell-library android-jar test-app)
+outputs=(bionic cc hello ghc haskell-library android-jar android-sdk test-app)
 installables=("${outputs[@]/#/path:.#}")
 
 nix build --accept-flake-config --no-link "${installables[@]}"
@@ -28,4 +28,9 @@ nix path-info --derivation "${installables[@]}" \
     | xargs nix-store --query --requisites --include-outputs \
     | grep -v '\.drv$' \
     | while read -r path; do [ -e "$path" ] && echo "$path"; done \
+    | cachix --host https://katdroid.cachix.org push katdroid
+
+# This one alone: what goes into it may be passed on, but not all that Gradle
+# downloads to build it says that it may.
+nix build --accept-flake-config --no-link --print-out-paths path:.#gradle-app \
     | cachix --host https://katdroid.cachix.org push katdroid
