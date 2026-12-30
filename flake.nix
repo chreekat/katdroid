@@ -40,6 +40,16 @@
         cc = cross.stdenv.cc;
         haskellLibrary = self.packages.${system}.haskell-library;
       };
+      apk =
+        app:
+        pkgs.callPackage ./test/apk.nix (
+          {
+            androidJar = "${self.packages.${system}.android-jar}/android.jar";
+            minApiLevel = "30";
+            targetApiLevel = "36";
+          }
+          // app
+        );
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
@@ -66,16 +76,22 @@
         # What ANDROID_HOME is to point at for Gradle to build an app.
         android-sdk = pkgs.callPackage ./sdk { androidJar = self.packages.${system}.android-jar; };
         # An app that shows what the Haskell library answers.
-        test-app = pkgs.callPackage ./test/app {
-          androidJar = "${self.packages.${system}.android-jar}/android.jar";
-          inherit answer;
-          minApiLevel = "30";
-          targetApiLevel = "36";
+        test-app = apk {
+          name = "katdroid-answer";
+          source = ./test/app;
+          native = answer;
         };
         # The same with Kotlin and Compose, built by Gradle.
         gradle-app = pkgs.callPackage ./test/gradle-app {
           androidSdk = self.packages.${system}.android-sdk;
           inherit answer;
+        };
+        # An app that does all in Haskell: it shows where the phone is and
+        # keeps that in SQLite.
+        gps-app = apk {
+          name = "katdroid-gps";
+          source = ./test/gps;
+          native = cross.callPackage ./test/gps { };
         };
       };
 

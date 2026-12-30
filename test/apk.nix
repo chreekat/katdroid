@@ -10,8 +10,11 @@
   python3,
   # What the app is compiled against.
   androidJar,
-  # The Haskell library the app calls: ../jni.
-  answer,
+  name,
+  # Holds AndroidManifest.xml and `java`.
+  source,
+  # The Haskell library the app calls, laid out as ./jni does.
+  native,
   # Oldest Android the app installs on.
   minApiLevel,
   # The Android the app is made for.
@@ -24,7 +27,7 @@ let
     hash = "sha256-G2oa4uCIx4ISVsceHl33sNCx5O05e+3neb/hFnVIlaw=";
   };
 in
-runCommand "katdroid-answer.apk"
+runCommand "${name}.apk"
   {
     nativeBuildInputs = [
       jdk_headless
@@ -35,17 +38,17 @@ runCommand "katdroid-answer.apk"
     ];
   }
   ''
-    aapt2 link -o app.apk --manifest ${./AndroidManifest.xml} -I ${androidJar} \
+    aapt2 link -o app.apk --manifest ${source}/AndroidManifest.xml -I ${androidJar} \
       --min-sdk-version ${minApiLevel} --target-sdk-version ${targetApiLevel} \
       --version-code 1 --version-name 1
 
     mkdir classes
     javac -source 8 -target 8 -Xlint:-options -bootclasspath ${androidJar} -d classes \
-      $(find ${./java} ${answer}/java -name '*.java')
+      $(find ${source}/java ${native}/java -name '*.java')
     java -cp ${r8} com.android.tools.r8.D8 --lib ${androidJar} --min-api ${minApiLevel} --output . \
       $(find classes -name '*.class')
 
-    cp -r --no-preserve=mode ${answer}/{lib,assets} .
+    cp -rL --no-preserve=mode ${native}/{lib,assets} .
     find classes.dex lib assets -exec touch -d 1980-01-01T00:00:00Z {} +
     TZ=UTC zip -q -X -r app.apk classes.dex lib assets
 
@@ -61,5 +64,5 @@ runCommand "katdroid-answer.apk"
     assert (info.header_offset + 30 + name + extra) % 4 == 0
     PYTHON
 
-    apksigner sign --ks ${../test.keystore} --ks-pass pass:katdroid --out $out app.apk
+    apksigner sign --ks ${./test.keystore} --ks-pass pass:katdroid --out $out app.apk
   ''

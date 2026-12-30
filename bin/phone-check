@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
-# Installs the test apps on the phone adb sees, opens each, and checks the
-# answer it logs. Run from the dev shell, on the machine the phone is
-# plugged into, with the phone unlocked. Leaves a screenshot of each, whose path it prints, for
-# checking the screen by eye. One app's failure does not keep the next from
-# its turn.
+# Installs the test apps on the phone adb sees, opens each, and checks what
+# it logs. Run from the dev shell, on the machine the phone is plugged into,
+# with the phone unlocked and its location turned on. Leaves a screenshot of
+# each, whose path it prints, for checking the screen by eye. One app's
+# failure does not keep the next from its turn.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid
 mkdir -p "$screenshots"
 
-# Of the app that flake output $1 builds, whose package is $2.
+# The app that flake output $1 builds, with the permissions it asks for.
+install() {
+    local apk
+    apk=$(nix build --accept-flake-config --no-link --print-out-paths "path:.#$1") || return
+    adb install -r -g "$apk"
+}
+
+# Starts the app of flake output $1, whose package is $2, and waits up to $4
+# seconds for a line in its log that matches $3.
 check() {
-    local output=$1 package=$2 apk pid focus answer=
-    apk=$(nix build --accept-flake-config --no-link --print-out-paths "path:.#$output") || return
-    adb install -r "$apk" || return
+    local output=$1 package=$2 wanted=$3 seconds=$4 pid focus answer=
 
     # A fresh process, whose log alone is read, so an earlier run's answer
     # cannot pass for this one's.
@@ -22,8 +28,8 @@ check() {
     # An app that crashed at once has no process.
     pid=$(adb shell pidof "$package") || { adb logcat -d -b crash | tail -30; return 1; }
 
-    for _ in $(seq 20); do
-        answer=$(adb logcat -d --pid="$pid" -s katdroid:I | grep -o 'katdroid_answer(0) = .*' || true)
+    for _ in $(seq $((2 * seconds))); do
+        answer=$(adb logcat -d --pid="$pid" -s katdroid:I | grep -oE "$wanted" | head -1 || true)
         [ -n "$answer" ] && break
         sleep 0.5
     done
@@ -31,8 +37,8 @@ check() {
     adb exec-out screencap -p > "$screenshots/$output.png" || return
     echo "screenshot: $screenshots/$output.png"
 
-    if [ "$answer" != "katdroid_answer(0) = 42" ]; then
-        echo "expected katdroid_answer(0) = 42, got: ${answer:-nothing}"
+    if [ -z "$answer" ]; then
+        echo "nothing like this in the log: $wanted"
         adb logcat -d --pid="$pid" | tail -30
         return 1
     fi
@@ -52,14 +58,26 @@ check() {
     fi
 }
 
+answers() {
+    install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10
+}
+
+# Then once more, for what the first run kept. The wait is for the first
+# position, which any of the phone's ways to know it may give.
+gps() {
+    install gps-app \
+        && check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 \
+        && check gps-app katdroid.gps 'kept from before: [1-9][0-9]*$' 10
+}
+
 failed=()
-for app in test-app=katdroid.answer gradle-app=katdroid.compose; do
-    echo "== ${app%%=*}"
-    check "${app%%=*}" "${app#*=}" || failed+=("${app%%=*}")
+for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" gps; do
+    echo "== $app"
+    $app || failed+=("$app")
 done
 
 if [ ${#failed[@]} -gt 0 ]; then
-    echo "failed: ${failed[*]}"
+    printf 'failed: %s\n' "${failed[@]}"
     exit 1
 fi
 echo "passed: every app"

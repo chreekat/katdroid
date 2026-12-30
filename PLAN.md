@@ -169,3 +169,25 @@ directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
 
 Demo: an existing Gradle project builds after pointing `ANDROID_HOME` at
 katdroid's directory.
+
+### 5. What a Haskell app needs
+
+An app in Haskell is more than one file: it uses packages from Hackage,
+some of which run Template Haskell while they compile, and it calls Android
+as well as being called.
+
+1. Template Haskell runs when GHC compiles for the phone. Its splices are
+   code for the phone, so an emulator runs them, with Android's real libc
+   and linker: bionic's stubs hold no code, and building the real ones is
+   not a goal. AOSP publishes them built, under free licenses. Done: the
+   check `haskell-packages` has a splice say which machine it runs on.
+2. Packages from Hackage build with nixpkgs' `haskellPackages`, `vector`,
+   `aeson` and `direct-sqlite` among them. Done: the same check runs a
+   program that uses all three, in the emulator.
+3. Haskell calls Android's API through JNI, and Android calls back into
+   Haskell. Awaits the phone: `test/gps/JNI.hs`, which step 4 uses.
+4. An app keeps data in SQLite and shows a GPS position, both from Haskell.
+   Awaits the phone: `.#gps-app`, which `bin/phone-check` opens twice, the
+   second time to see what the first kept.
+
+Demo: that app on a phone.
