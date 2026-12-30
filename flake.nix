@@ -176,11 +176,10 @@
                 # which makes it a warning in Kotlin and not an error.
                 ^. android/media/MediaCodecInfo\$CodecCapabilities get(Audio|Encoder|Video)Capabilities\(.*Nullable;
                 # The text leaves out a method declared again only to say
-                # more of null, so what the parent class says holds. That
-                # makes these errors in Kotlin, and not with Google's:
-                # reading ColorStateListDrawable's constantState.newDrawable()
-                # as never null, and AnimatedStateListDrawable.applyTheme(null).
-                ^\+ .* \(inherited\) (parameters |@.*(NonNull|Nullable);)
+                # more of null than the parent class does, so Kotlin does not
+                # know of it. What would say the contrary is in
+                # android-jar/overrides.txt.
+                ^\+ .* \(inherited\) (parameter [0-9]+ )?@.*(NonNull|Nullable);
                 # Of methods of a deprecated class: using the class warns,
                 # calling them does not.
                 ^\+ .* \(inherited\) (deprecated|@Ljava/lang/Deprecated;)

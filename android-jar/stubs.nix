@@ -20,7 +20,7 @@ runCommand "android-stubs"
   # there is no java.lang but the one in the stubs.
   ''
     mkdir api annotations $out
-    python3 -I ${./released-api.py} ${sources.flags} api \
+    python3 -I ${./released-api.py} ${sources.flags} ${./overrides.txt} api \
       $(find ${sources.apiText} -name current.txt | LC_ALL=C sort)
     metalava --quiet --source-files api/* --stubs stubs \
       --include-annotations \

@@ -45,16 +45,33 @@ class CompareApi {
             }
             type.facts().forEach((member, facts) -> {
                 var others = other.facts().get(member);
-                String where = member;
+                boolean inherited = others == null;
+                if (inherited) others = inherited(those, name, member);
                 if (others == null) {
-                    others = inherited(those, name, member);
-                    where = member + " (inherited)";
+                    out.add(mark + name + " " + member);
+                    return;
                 }
-                if (others == null) out.add(mark + name + " " + member);
-                else for (var fact : facts)
-                    if (!others.contains(fact)) out.add(mark + name + " " + where + " " + fact);
+                for (var fact : facts) {
+                    if (others.contains(fact)) continue;
+                    String how = !inherited ? "" : contradicts(fact, others) ? " (inherited, to the contrary)" : " (inherited)";
+                    out.add(mark + name + " " + member + how + " " + fact);
+                }
             });
         });
+    }
+
+    /// Whether the fact says that something may be null, and one of the
+    /// others that it may not, or the other way around.
+    static boolean contradicts(String fact, Set<String> others) {
+        String contrary = fact.contains("Nullable;") ? fact.replace("Nullable;", "NonNull;")
+            : fact.replace("NonNull;", "Nullable;");
+        return !contrary.equals(fact)
+            && others.stream().map(CompareApi::lasting).anyMatch(lasting(contrary)::equals);
+    }
+
+    /// An annotation of null without how recent it is.
+    static String lasting(String fact) {
+        return fact.replace("androidx/annotation/Recently", "android/annotation/");
     }
 
     /// What the class gets from its nearest parent that has the method; a
@@ -123,9 +140,12 @@ class CompareApi {
                 thrown.exceptions().forEach(exception -> known.add("throws " + exception.asInternalName())));
             method.findAttribute(Attributes.annotationDefault())
                 .ifPresent(value -> known.add("default " + show(value.defaultValue())));
-            method.findAttribute(Attributes.runtimeInvisibleParameterAnnotations())
-                .ifPresent(attribute -> known.add("parameters " + attribute.parameterAnnotations().stream()
-                    .map(annotations -> annotations.stream().map(CompareApi::show).toList()).toList()));
+            method.findAttribute(Attributes.runtimeInvisibleParameterAnnotations()).ifPresent(attribute -> {
+                var parameters = attribute.parameterAnnotations();
+                for (int i = 0; i < parameters.size(); i++)
+                    for (var annotation : parameters.get(i))
+                        known.add("parameter " + (i + 1) + " " + show(annotation));
+            });
             facts.put(method.methodName().stringValue() + method.methodType(), known);
         }
         return new Type(parents, facts);
