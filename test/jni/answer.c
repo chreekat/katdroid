@@ -8,6 +8,6 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
-JNIEXPORT jint JNICALL Java_katdroid_answer_MainActivity_answer(JNIEnv *env, jclass class, jint question) {
+JNIEXPORT jint JNICALL Java_katdroid_Answer_answer(JNIEnv *env, jclass class, jint question) {
     return katdroid_answer(question);
 }
