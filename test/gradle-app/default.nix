@@ -1,0 +1,42 @@
+# An ordinary Android project, with Kotlin, Compose and a native library,
+# built by Gradle with katdroid's SDK directory.
+{
+  lib,
+  stdenvNoCC,
+  aapt,
+  gradle_9,
+  jdk21_headless,
+  # What ANDROID_HOME points at.
+  androidSdk,
+  # The Haskell library the app calls: ../jni.
+  answer,
+}:
+let
+  gradle = gradle_9.override { java = jdk21_headless; };
+in
+stdenvNoCC.mkDerivation (finalAttrs: {
+  name = "katdroid-compose.apk";
+  src = ./.;
+  nativeBuildInputs = [ gradle ];
+  # Everything Gradle fetches. To write it anew:
+  # $(nix build --print-out-paths .#gradle-app.mitmCache.updateScript)
+  mitmCache = gradle.fetchDeps {
+    pkg = finalAttrs.finalPackage;
+    data = ./deps.json;
+  };
+  env.ANDROID_HOME = androidSdk;
+  # The aapt2 that the plugin fetches is linked for other systems than Nix's.
+  gradleFlags = [ "-Pandroid.aapt2FromMavenOverride=${lib.getExe' aapt "aapt2"}" ];
+  postPatch = ''
+    mkdir -p app/src/main/java
+    cp -r --no-preserve=mode ${answer}/java/. app/src/main/java
+    cp -r --no-preserve=mode ${answer}/lib app/src/main/jniLibs
+    cp ${../test.keystore} test.keystore
+    export ANDROID_USER_HOME=$TMPDIR/android
+  '';
+  gradleBuildTask = ":app:assembleRelease";
+  gradleUpdateTask = finalAttrs.gradleBuildTask;
+  installPhase = ''
+    cp app/build/outputs/apk/release/app-release.apk $out
+  '';
+})

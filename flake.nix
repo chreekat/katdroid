@@ -128,6 +128,11 @@
           minApiLevel = "30";
           targetApiLevel = "36";
         };
+        # The same with Kotlin and Compose, built by Gradle.
+        gradle-app = pkgs.callPackage ./test/gradle-app {
+          androidSdk = self.packages.${system}.android-sdk;
+          inherit answer;
+        };
       };
 
       checks.${system} = {
