@@ -18,7 +18,12 @@ buildPackages.writeShellScriptBin "${name}-ghcid" ''
   fi
 
   for port in 7010 7011 7012; do $adb forward tcp:$port tcp:$port > /dev/null; done
-  trap 'for port in 7010 7011 7012; do $adb forward --remove tcp:$port; done' EXIT
+  # ghcid does not show what GHCi's wrapper said last.
+  export KATDROID_GHCI_LOG=''${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/ghci.log
+  mkdir -p "$(dirname "$KATDROID_GHCI_LOG")"
+  : > "$KATDROID_GHCI_LOG"
+  trap 'for port in 7010 7011 7012; do $adb forward --remove tcp:$port; done
+    cat "$KATDROID_GHCI_LOG"' EXIT
   ${callPackage ./start.nix { }} ${development}
   # Until the app listens: adb takes a connection whether it does or not.
   until $adb shell cat /proc/net/tcp | grep ' 0100007F:1B64 .* 0A ' > /dev/null; do sleep 0.1; done
