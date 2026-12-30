@@ -93,6 +93,16 @@
           source = ./test/gps;
           native = cross.callPackage ./test/gps { };
         };
+        # The app that GHCi puts code into while it runs, and what runs GHCi.
+        dev-app = apk {
+          name = "katdroid-dev";
+          source = ./dev;
+          native = cross.callPackage ./dev { };
+        };
+        dev-ghcid = cross.callPackage ./dev/ghcid.nix { };
+        dev-measure = cross.callPackage ./dev/measure.nix {
+          inherit (self.packages.${system}) dev-app gps-app;
+        };
       };
 
       checks.${system} = {

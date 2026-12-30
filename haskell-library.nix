@@ -18,6 +18,8 @@
   packages ? (_: [ ]),
   # C functions that it must have for the app to call.
   exports,
+  # Further flags for GHC.
+  flags ? [ ],
 }:
 let
   ghc = haskellPackages.ghcWithPackages packages;
@@ -40,7 +42,7 @@ buildPackages.runCommand "lib${name}" { } ''
     -optl-Wl,-soname,lib${name}.so \
     -optl-Wl,--strip-all \
     -o $out/lib/lib${name}.so \
-    ${toString (map baseNameOf sources)}
+    ${toString (map baseNameOf sources ++ flags)}
 
   needed() {
     ${tool "readelf"} -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p'
