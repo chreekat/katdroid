@@ -3,6 +3,7 @@ package katdroid.answer;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
 import android.widget.TextView;
 
 /** Shows what the Haskell library answers. */
@@ -21,6 +22,8 @@ public final class MainActivity extends Activity {
         Log.i("katdroid", text);
         TextView view = new TextView(this);
         view.setTextSize(32);
+        // Clear of the action bar, which an app drawn edge to edge lies under.
+        view.setGravity(Gravity.CENTER);
         view.setText(text);
         setContentView(view);
     }
