@@ -1,0 +1,173 @@
+import java.lang.classfile.*;
+import java.lang.classfile.attribute.*;
+import java.lang.reflect.AccessFlag;
+import java.util.*;
+import java.util.jar.JarFile;
+
+/// Compares two jars by what they offer to code compiled against them, and
+/// prints what only one of them has: `-` for the first, `+` for the second.
+/// Fails if it prints anything.
+///
+/// A method that one jar declares again in a subclass, and the other leaves
+/// to be inherited, is no difference to a caller. Nor are the names of
+/// parameters, nor how a method is implemented, nor whether a method of a
+/// final class is final.
+///
+/// usage: java CompareApi.java JAR JAR
+class CompareApi {
+    /// What a caller can tell about a class, and about each of its members
+    /// by name and descriptor. The class's own facts are under "".
+    record Type(List<String> parents, Map<String, Set<String>> facts) {}
+
+    static final Set<AccessFlag> GENERATED = Set.of(AccessFlag.SYNTHETIC, AccessFlag.BRIDGE);
+    static final Set<AccessFlag> IMPLEMENTATION =
+        Set.of(AccessFlag.SUPER, AccessFlag.SYNCHRONIZED, AccessFlag.NATIVE, AccessFlag.STRICT);
+
+    public static void main(String[] arguments) throws Exception {
+        var first = read(arguments[0]);
+        var second = read(arguments[1]);
+        var differences = new ArrayList<String>();
+        only(first, second, "- ", differences);
+        only(second, first, "+ ", differences);
+        differences.sort(Comparator.comparing((String line) -> line.substring(2)));
+        differences.forEach(System.out::println);
+        System.err.println(first.size() + " and " + second.size() + " classes, "
+            + differences.size() + " differences");
+        System.exit(differences.isEmpty() ? 0 : 1);
+    }
+
+    static void only(Map<String, Type> these, Map<String, Type> those, String mark, List<String> out) {
+        these.forEach((name, type) -> {
+            var other = those.get(name);
+            if (other == null) {
+                out.add(mark + name);
+                return;
+            }
+            type.facts().forEach((member, facts) -> {
+                var others = other.facts().get(member);
+                if (others != null) {
+                    for (var fact : facts)
+                        if (!others.contains(fact)) out.add(mark + name + " " + member + " " + fact);
+                } else if (!inherits(those, name, member, facts)) {
+                    out.add(mark + name + " " + member);
+                }
+            });
+        });
+    }
+
+    /// Whether the class has the member from a parent, no less visible and
+    /// abstract or not as the given facts say.
+    static boolean inherits(Map<String, Type> types, String name, String member, Set<String> facts) {
+        if (!member.contains("(") || member.startsWith("<init>")) return false;
+        for (var parent : types.get(name).parents()) {
+            var type = types.get(parent);
+            if (type == null) continue;
+            var inherited = type.facts().get(member);
+            if (inherited != null
+                && facts.contains("abstract") == inherited.contains("abstract")
+                && facts.contains("public") == inherited.contains("public")
+                && facts.contains("final") == inherited.contains("final"))
+                return true;
+            if (inherits(types, parent, member, facts)) return true;
+        }
+        return false;
+    }
+
+    /// The classes of a jar that code outside their package can name.
+    static Map<String, Type> read(String path) throws Exception {
+        var types = new TreeMap<String, Type>();
+        try (var jar = new JarFile(path)) {
+            for (var entry : Collections.list(jar.entries())) {
+                if (!entry.getName().endsWith(".class")) continue;
+                var model = ClassFile.of().parse(jar.getInputStream(entry).readAllBytes());
+                var flags = flags(model);
+                if (visible(flags)) types.put(model.thisClass().asInternalName(), type(model, flags));
+            }
+        }
+        return types;
+    }
+
+    /// An inner class's own modifiers, such as static and protected, are in
+    /// its entry in the InnerClasses attribute.
+    static Set<AccessFlag> flags(ClassModel model) {
+        return model.findAttribute(Attributes.innerClasses()).stream()
+            .flatMap(attribute -> attribute.classes().stream())
+            .filter(inner -> inner.innerClass().equals(model.thisClass()))
+            .map(InnerClassInfo::flags)
+            .findFirst()
+            .orElse(model.flags().flags());
+    }
+
+    static Type type(ClassModel model, Set<AccessFlag> flags) {
+        var parents = new ArrayList<String>();
+        model.superclass().ifPresent(parent -> parents.add(parent.asInternalName()));
+        model.interfaces().forEach(parent -> parents.add(parent.asInternalName()));
+
+        var facts = new TreeMap<String, Set<String>>();
+        var own = facts(flags, model);
+        parents.forEach(parent -> own.add("extends " + parent));
+        facts.put("", own);
+        for (var field : model.fields()) {
+            if (!visible(field.flags().flags())) continue;
+            var known = facts(field.flags().flags(), field);
+            field.findAttribute(Attributes.constantValue())
+                .ifPresent(value -> known.add("= " + printable(value.constant().constantValue())));
+            facts.put(field.fieldName() + ":" + field.fieldType(), known);
+        }
+        for (var method : model.methods()) {
+            if (!visible(method.flags().flags())) continue;
+            var known = facts(method.flags().flags(), method);
+            if (flags.contains(AccessFlag.FINAL)) known.remove("final");
+            method.findAttribute(Attributes.exceptions()).ifPresent(thrown ->
+                thrown.exceptions().forEach(exception -> known.add("throws " + exception.asInternalName())));
+            method.findAttribute(Attributes.annotationDefault())
+                .ifPresent(value -> known.add("default " + show(value.defaultValue())));
+            method.findAttribute(Attributes.runtimeInvisibleParameterAnnotations())
+                .ifPresent(attribute -> known.add("parameters " + attribute.parameterAnnotations().stream()
+                    .map(annotations -> annotations.stream().map(CompareApi::show).toList()).toList()));
+            facts.put(method.methodName().stringValue() + method.methodType(), known);
+        }
+        return new Type(parents, facts);
+    }
+
+    static boolean visible(Set<AccessFlag> flags) {
+        return Collections.disjoint(flags, GENERATED)
+            && (flags.contains(AccessFlag.PUBLIC) || flags.contains(AccessFlag.PROTECTED));
+    }
+
+    static Set<String> facts(Set<AccessFlag> flags, AttributedElement element) {
+        var facts = new TreeSet<String>();
+        for (var flag : flags)
+            if (!IMPLEMENTATION.contains(flag)) facts.add(flag.name().toLowerCase(Locale.ROOT));
+        element.findAttribute(Attributes.signature())
+            .ifPresent(attribute -> facts.add("generic " + attribute.signature()));
+        element.findAttribute(Attributes.deprecated()).ifPresent(attribute -> facts.add("deprecated"));
+        element.findAttribute(Attributes.runtimeVisibleAnnotations())
+            .ifPresent(attribute -> attribute.annotations().forEach(a -> facts.add(show(a))));
+        element.findAttribute(Attributes.runtimeInvisibleAnnotations())
+            .ifPresent(attribute -> attribute.annotations().forEach(a -> facts.add(show(a))));
+        return facts;
+    }
+
+    static String show(Annotation annotation) {
+        return "@" + annotation.className() + annotation.elements().stream()
+            .map(element -> element.name() + "=" + show(element.value())).toList();
+    }
+
+    static String show(AnnotationValue value) {
+        return switch (value) {
+            case AnnotationValue.OfConstant constant -> printable(constant.resolvedValue());
+            case AnnotationValue.OfEnum constant -> constant.constantName().stringValue();
+            case AnnotationValue.OfClass type -> type.className().stringValue();
+            case AnnotationValue.OfArray array -> array.values().stream().map(CompareApi::show).toList().toString();
+            case AnnotationValue.OfAnnotation nested -> show(nested.annotation());
+        };
+    }
+
+    static String printable(Object constant) {
+        var shown = new StringBuilder();
+        constant.toString().chars().forEach(c ->
+            shown.append(c >= ' ' && c < 127 ? Character.toString(c) : String.format("\\u%04x", c)));
+        return shown.toString();
+    }
+}
