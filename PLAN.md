@@ -154,13 +154,18 @@ What an ordinary app needs: the Android Gradle plugin reads an SDK
 directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
 
 1. Google's SDK directory pared down until the plugin refuses to build an
-   app: what is left is the list of what to provide.
-2. That directory assembled from milestone 3's `android.jar`, plus
-   whatever the list adds, each from a binary that may be passed on or
-   else from source (`core-for-system-modules.jar`, `framework.aidl`, aidl,
-   zipalign and the package descriptions are likely).
+   app: what is left is the list of what to provide. Done. Of the platform:
+   `android.jar`, `core-for-system-modules.jar`, `build.prop` and the
+   package's description. Of the build tools: `core-lambda-stubs.jar` and
+   the descriptions, and every tool must be there, though only aapt2 is run.
+   `framework.aidl` is not asked for.
+2. That directory assembled from milestone 3's `android.jar`, plus what the
+   list adds. Done: `.#android-sdk`, which `.#gradle-app` builds with. Its
+   aidl, zipalign, aapt, split-select and dexdump only say that they are
+   missing, so an app with `.aidl` files does not build yet.
 3. An app with Kotlin, Compose and a native library builds with it through
-   Gradle.
+   Gradle, and runs on the phone. It builds: `.#gradle-app`. Awaiting the
+   phone: `bin/phone-check`.
 
 Demo: an existing Gradle project builds after pointing `ANDROID_HOME` at
 katdroid's directory.
