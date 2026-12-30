@@ -60,6 +60,8 @@ created env this = logging env (castPtrToStablePtr nullPtr) $ do
     JNI.run env view "setTextSize" "(F)V" [F 24]
     -- Clear of the action bar, which an app drawn edge to edge lies under.
     JNI.run env view "setGravity" "(I)V" [I 17]
+    -- A first position can take longer than the screen stays on.
+    JNI.run env view "setKeepScreenOn" "(Z)V" [Z True]
     JNI.run env this "setContentView" "(Landroid/view/View;)V" [L view]
 
     name <- JNI.string env "positions.db"
@@ -72,8 +74,8 @@ created env this = logging env (castPtrToStablePtr nullPtr) $ do
 
     let app = App{..}
     kept <- positions database
-    note env ("kept from before: " <> count kept)
     display env app kept
+    note env ("kept from before: " <> count kept)
 
     permission <- JNI.string env fine
     granted <- JNI.call env this "checkSelfPermission" "(Ljava/lang/String;)I" [L permission]
@@ -90,8 +92,7 @@ created env this = logging env (castPtrToStablePtr nullPtr) $ do
 
 -- | After the user has answered, whatever the answer.
 permitted :: Env -> Object -> StablePtr App -> IO ()
-permitted env _ state =
-    when (castStablePtrToPtr state /= nullPtr) $ logging env () (listen env =<< deRefStablePtr state)
+permitted env _ state = withApp env state (listen env)
 
 -- | Asks for positions from all that can tell them: indoors it may be long
 -- until the satellites can.
@@ -110,8 +111,7 @@ listen env App{activity} = do
             [L name, J 1000, F 0, L activity]
 
 located :: Env -> Object -> StablePtr App -> Object -> IO ()
-located env _ state location = logging env () $ do
-    app@App{database} <- deRefStablePtr state
+located env _ state location = withApp env state $ \app@App{database} -> do
     provider <- JNI.text env =<< JNI.call env location "getProvider" "()Ljava/lang/String;" []
     latitude <- JNI.call env location "getLatitude" "()D" []
     longitude <- JNI.call env location "getLongitude" "()D" []
@@ -120,18 +120,22 @@ located env _ state location = logging env () $ do
         SQLite.bind statement [SQLText (Lazy.toStrict (encodeToLazyText Position{..}))]
         void (SQLite.stepNoCB statement)
     kept <- positions database
+    display env app kept
     -- Not where: a log is read by others than its phone's owner.
     note env ("position from " <> provider <> ", kept: " <> count kept)
-    display env app kept
 
 destroyed :: Env -> Object -> StablePtr App -> IO ()
-destroyed env _ state = when (castStablePtrToPtr state /= nullPtr) $ logging env () $ do
-    App{..} <- deRefStablePtr state
+destroyed env _ state = withApp env state $ \App{..} -> do
     manager <- locationManager env activity
     JNI.run env manager "removeUpdates" "(Landroid/location/LocationListener;)V" [L activity]
     SQLite.close database
     mapM_ (JNI.release env) [view, activity]
     freeStablePtr state
+
+-- | Does nothing if there is none, as when it could not be created.
+withApp :: Env -> StablePtr App -> (App -> IO ()) -> IO ()
+withApp env state act =
+    when (castStablePtrToPtr state /= nullPtr) $ logging env () (act =<< deRefStablePtr state)
 
 locationManager :: Env -> Object -> IO Object
 locationManager env activity = do
