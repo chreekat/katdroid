@@ -153,6 +153,26 @@
       };
 
       checks.${system} = {
+        # Packages from Hackage build, and run in an emulator with Android's
+        # real libc.
+        haskell-packages =
+          let
+            ghc = cross.haskellPackages.ghcWithPackages (packages: [
+              packages.aeson
+              packages.direct-sqlite
+              packages.vector
+            ]);
+          in
+          pkgs.runCommand "haskell-packages" { } ''
+            ${ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc -Wall -outputdir . -o program \
+              -fexternal-interpreter -pgmi ${cross.callPackage ./run-splices.nix { }} \
+              -optl-Wl,--dynamic-linker=${cross.android-runtime}/linker64 \
+              -optl-Wl,-rpath,${cross.android-runtime} \
+              ${./test/Packages.hs}
+            ${cross.stdenv.hostPlatform.emulator pkgs} program
+            touch $out
+          '';
+
         # A stub library lacking a symbol fails only when a program that
         # wants the symbol is linked. Bionic does not take symbols away, so
         # each one in an older release's libraries, here those nixpkgs
