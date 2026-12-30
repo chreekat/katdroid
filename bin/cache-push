@@ -11,6 +11,16 @@ installables=("${outputs[@]/#/path:.#}")
 
 nix build --accept-flake-config --no-link "${installables[@]}"
 
+# What Google forbids passing on is all from this address.
+forbidden=$(nix path-info --derivation "${installables[@]}" \
+    | xargs nix-store --query --requisites \
+    | grep '\.drv$' \
+    | { xargs grep -l dl.google.com/android/repository/ || true; })
+if [ -n "$forbidden" ]; then
+    echo "nothing is pushed, as these fetch Google's SDK: $forbidden" >&2
+    exit 1
+fi
+
 # Every output of every derivation in the build closures that this store
 # holds; cachix leaves out what cache.nixos.org already has. The cache's own
 # host serves the API too, and is the one a cloud session's network allows.
