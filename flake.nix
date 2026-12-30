@@ -124,6 +124,10 @@
             touch $out
           '';
 
+        # An edit of an app's Haskell runs in the app at once, and what allows
+        # that is in no release.
+        feedback-loop = cross.callPackage ./test/loop { app = gps; };
+
         # A stub library lacking a symbol fails only when a program that
         # wants the symbol is linked. Bionic does not take symbols away, so
         # each one in an older release's libraries, here those nixpkgs
