@@ -8,10 +8,10 @@ import java.util.jar.JarFile;
 /// prints what only one of them has: `-` for the first, `+` for the second.
 /// Fails if it prints anything.
 ///
-/// A method that one jar declares again in a subclass, and the other leaves
-/// to be inherited, is no difference to a caller. Nor are the names of
-/// parameters, nor how a method is implemented, nor whether a method of a
-/// final class is final.
+/// Where one jar declares a method again in a subclass and the other leaves
+/// it to be inherited, what is inherited is compared. The names of
+/// parameters, how a method is implemented and whether a method of a final
+/// class is final make no difference.
 ///
 /// usage: java CompareApi.java JAR JAR
 class CompareApi {
@@ -45,32 +45,31 @@ class CompareApi {
             }
             type.facts().forEach((member, facts) -> {
                 var others = other.facts().get(member);
-                if (others != null) {
-                    for (var fact : facts)
-                        if (!others.contains(fact)) out.add(mark + name + " " + member + " " + fact);
-                } else if (!inherits(those, name, member, facts)) {
-                    out.add(mark + name + " " + member);
+                String where = member;
+                if (others == null) {
+                    others = inherited(those, name, member);
+                    where = member + " (inherited)";
                 }
+                if (others == null) out.add(mark + name + " " + member);
+                else for (var fact : facts)
+                    if (!others.contains(fact)) out.add(mark + name + " " + where + " " + fact);
             });
         });
     }
 
-    /// Whether the class has the member from a parent, no less visible and
-    /// abstract or not as the given facts say.
-    static boolean inherits(Map<String, Type> types, String name, String member, Set<String> facts) {
-        if (!member.contains("(") || member.startsWith("<init>")) return false;
+    /// What the class gets from its nearest parent that has the method; a
+    /// superclass's comes before an interface's, as in a call. Null if no
+    /// parent has it.
+    static Set<String> inherited(Map<String, Type> types, String name, String member) {
+        if (!member.contains("(") || member.startsWith("<init>")) return null;
         for (var parent : types.get(name).parents()) {
             var type = types.get(parent);
             if (type == null) continue;
-            var inherited = type.facts().get(member);
-            if (inherited != null
-                && facts.contains("abstract") == inherited.contains("abstract")
-                && facts.contains("public") == inherited.contains("public")
-                && facts.contains("final") == inherited.contains("final"))
-                return true;
-            if (inherits(types, parent, member, facts)) return true;
+            var facts = type.facts().get(member);
+            if (facts == null) facts = inherited(types, parent, member);
+            if (facts != null) return facts;
         }
-        return false;
+        return null;
     }
 
     /// The classes of a jar that code outside their package can name.
@@ -100,7 +99,9 @@ class CompareApi {
 
     static Type type(ClassModel model, Set<AccessFlag> flags) {
         var parents = new ArrayList<String>();
-        model.superclass().ifPresent(parent -> parents.add(parent.asInternalName()));
+        // An interface's superclass is Object, which it inherits nothing from.
+        if (!flags.contains(AccessFlag.INTERFACE))
+            model.superclass().ifPresent(parent -> parents.add(parent.asInternalName()));
         model.interfaces().forEach(parent -> parents.add(parent.asInternalName()));
 
         var facts = new TreeMap<String, Set<String>>();
