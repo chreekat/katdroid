@@ -50,10 +50,15 @@
           }
           // app
         );
+      haskellApp = app: cross.callPackage ./app ({ inherit apk; } // app);
+      gps = import ./test/gps { inherit haskellApp; };
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
       overlays.default = import ./overlay.nix;
+
+      # Makes an app from its Haskell and Java: see app/default.nix.
+      lib.${system}.haskellApp = haskellApp;
 
       packages.${system} = {
         # The libc the compiler links against.
@@ -88,11 +93,14 @@
         };
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.
-        gps-app = apk {
-          name = "katdroid-gps";
-          source = ./test/gps;
-          native = cross.callPackage ./test/gps { };
-        };
+        gps-app = gps.release;
+        # The same for development, and what puts it on the phone and runs its
+        # Haskell there after each save: `nix run .#gps-ghcid test/gps/haskell`.
+        gps-app-dev = gps.development;
+        gps-ghcid = gps.ghcid;
+        # Compiles it as for a release, but only the modules that changed:
+        # `nix run .#gps-quick test/gps/haskell`.
+        gps-quick = gps.quick;
       };
 
       checks.${system} = {

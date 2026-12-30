@@ -5,13 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-void hs_init(int *argc, char ***argv);
-
-JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
-    hs_init(0, 0);
-    return JNI_VERSION_1_6;
-}
-
 /* The pending exception as text, for the caller to free; it is no longer
    pending. */
 static char *thrown(JNIEnv *env) {

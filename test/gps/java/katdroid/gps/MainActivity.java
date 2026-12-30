@@ -1,46 +1,22 @@
 package katdroid.gps;
 
-import android.app.Activity;
 import android.location.Location;
 import android.location.LocationListener;
-import android.os.Bundle;
+import katdroid.HaskellActivity;
 
-/** Passes on to Haskell what Android tells an app. */
-public final class MainActivity extends Activity implements LocationListener {
-    static {
-        System.loadLibrary("gps");
-    }
+/** Passes on to Haskell what Android tells this app: see App.hs. */
+public final class MainActivity extends HaskellActivity implements LocationListener {
+    private static final int PERMITTED = 2;
+    private static final int LOCATED = 3;
 
-    /** Haskell's own, from created to destroyed; 0 if created failed. */
-    private long state;
-
-    private native long created();
-
-    private native void permitted(long state);
-
-    private native void located(long state, Location location);
-
-    private native void destroyed(long state);
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        state = created();
-    }
-
+    /** After the user has answered, whatever the answer. */
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        permitted(state);
+        tell(PERMITTED, null);
     }
 
     @Override
     public void onLocationChanged(Location location) {
-        located(state, location);
-    }
-
-    @Override
-    protected void onDestroy() {
-        destroyed(state);
-        super.onDestroy();
+        tell(LOCATED, location);
     }
 }

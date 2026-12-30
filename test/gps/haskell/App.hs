@@ -2,38 +2,26 @@
 {-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
-{-# LANGUAGE TemplateHaskell #-}
 
 -- | An app that shows where the phone is and keeps each position in SQLite.
 -- Java only passes on what Android tells it: see MainActivity.java.
-module Gps () where
+module App (handler) where
 
-import Control.Exception (SomeException, displayException, handle)
-import Control.Monad (forM_, void, when)
-import Data.Aeson (decodeStrictText, defaultOptions)
-import Data.Aeson.TH (deriveJSON)
+import Control.Monad (forM_, void)
+import Data.Aeson (decodeStrictText)
 import Data.Aeson.Text (encodeToLazyText)
-import Data.Int (Int32, Int64)
+import Data.Int (Int32)
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Lazy qualified as Lazy
 import Database.SQLite3 (Database, SQLData (SQLText))
 import Database.SQLite3 qualified as SQLite
-import Foreign (StablePtr, castPtrToStablePtr, castStablePtrToPtr, deRefStablePtr, freeStablePtr, newStablePtr, nullPtr)
 
-import JNI (Env (..), Object (..), Value (..))
+import Application (Handler, application, note)
+import JNI (Env, Object, Value (..))
 import JNI qualified
-
-data Position = Position
-    { provider :: Text
-    , latitude :: Double
-    , longitude :: Double
-    , time :: Int64
-    -- ^ in milliseconds since 1970
-    }
-
-deriveJSON defaultOptions ''Position
+import Position (Position (..))
 
 data App = App
     { activity :: Object
@@ -41,20 +29,17 @@ data App = App
     , database :: Database
     }
 
-foreign export ccall "Java_katdroid_gps_MainActivity_created"
-    created :: Env -> Object -> IO (StablePtr App)
+handler :: Handler
+handler = application created happened destroyed
 
-foreign export ccall "Java_katdroid_gps_MainActivity_permitted"
-    permitted :: Env -> Object -> StablePtr App -> IO ()
+happened :: Env -> Object -> App -> Int32 -> Object -> IO ()
+happened env _ app event argument = case event of
+    2 -> listen env app
+    3 -> located env app argument
+    _ -> fail ("an event that MainActivity.java does not have: " <> show event)
 
-foreign export ccall "Java_katdroid_gps_MainActivity_located"
-    located :: Env -> Object -> StablePtr App -> Object -> IO ()
-
-foreign export ccall "Java_katdroid_gps_MainActivity_destroyed"
-    destroyed :: Env -> Object -> StablePtr App -> IO ()
-
-created :: Env -> Object -> IO (StablePtr App)
-created env this = logging env (castPtrToStablePtr nullPtr) $ do
+created :: Env -> Object -> IO App
+created env this = do
     activity <- JNI.keep env this
     view <- JNI.keep env =<< JNI.new env "android/widget/TextView" "(Landroid/content/Context;)V" [L this]
     JNI.run env view "setTextSize" "(F)V" [F 24]
@@ -84,15 +69,11 @@ created env this = logging env (castPtrToStablePtr nullPtr) $ do
         else do
             asked <- JNI.array env "java/lang/String" =<< mapM (JNI.string env) [fine, coarse]
             JNI.run env this "requestPermissions" "([Ljava/lang/String;I)V" [L asked, I 0]
-    newStablePtr app
+    pure app
   where
     fine = "android.permission.ACCESS_FINE_LOCATION"
     -- Android grants the fine one only to an app that asks for both.
     coarse = "android.permission.ACCESS_COARSE_LOCATION"
-
--- | After the user has answered, whatever the answer.
-permitted :: Env -> Object -> StablePtr App -> IO ()
-permitted env _ state = withApp env state (listen env)
 
 -- | Asks for positions from all that can tell them: indoors it may be long
 -- until the satellites can.
@@ -110,8 +91,8 @@ listen env App{activity} = do
             "(Ljava/lang/String;JFLandroid/location/LocationListener;)V"
             [L name, J 1000, F 0, L activity]
 
-located :: Env -> Object -> StablePtr App -> Object -> IO ()
-located env _ state location = withApp env state $ \app@App{database} -> do
+located :: Env -> App -> Object -> IO ()
+located env app@App{database} location = do
     provider <- JNI.text env =<< JNI.call env location "getProvider" "()Ljava/lang/String;" []
     latitude <- JNI.call env location "getLatitude" "()D" []
     longitude <- JNI.call env location "getLongitude" "()D" []
@@ -124,18 +105,12 @@ located env _ state location = withApp env state $ \app@App{database} -> do
     -- Not where: a log is read by others than its phone's owner.
     note env ("position from " <> provider <> ", kept: " <> count kept)
 
-destroyed :: Env -> Object -> StablePtr App -> IO ()
-destroyed env _ state = withApp env state $ \App{..} -> do
+destroyed :: Env -> App -> IO ()
+destroyed env App{..} = do
     manager <- locationManager env activity
     JNI.run env manager "removeUpdates" "(Landroid/location/LocationListener;)V" [L activity]
     SQLite.close database
     mapM_ (JNI.release env) [view, activity]
-    freeStablePtr state
-
--- | Does nothing if there is none, as when it could not be created.
-withApp :: Env -> StablePtr App -> (App -> IO ()) -> IO ()
-withApp env state act =
-    when (castStablePtrToPtr state /= nullPtr) $ logging env () (act =<< deRefStablePtr state)
 
 locationManager :: Env -> Object -> IO Object
 locationManager env activity = do
@@ -168,16 +143,3 @@ display env App{view} kept = do
 
 count :: [a] -> Text
 count = Text.pack . show . length
-
--- | Into Android's log, for reading over adb.
-note :: Env -> Text -> IO ()
-note env message = do
-    tag <- JNI.string env "katdroid"
-    content <- JNI.string env message
-    JNI.runStatic env "android/util/Log" "i" "(Ljava/lang/String;Ljava/lang/String;)I" [L tag, L content]
-
--- | Java cannot catch what Haskell throws, so it goes to the log.
-logging :: Env -> a -> IO a -> IO a
-logging env fallback = handle $ \e -> do
-    note env ("failed: " <> Text.pack (displayException (e :: SomeException)))
-    pure fallback
