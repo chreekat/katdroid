@@ -1,24 +1,23 @@
 /* The C of a development build. Java loads it or, in a check without Java, a C
    program. */
+#define _GNU_SOURCE
 #include <Rts.h>
 #include <dlfcn.h>
 #include <jni.h>
 #include <malloc.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
-int64_t katdroid_dispatch(void *handler, int port, void *env, void *this, int64_t state, int32_t event, void *argument);
-
-/* GHCi's commands come on it; what they print leaves on the next two. */
-enum { PORT = 7010 };
+int64_t katdroid_dispatch(void *handler, bool serves, void *env, void *this, int64_t state, int32_t event, void *argument);
 
 /* Handlers: see Host.hs. */
 static void *current, *_Atomic pending;
@@ -149,8 +148,7 @@ JNIEXPORT jlong Java_katdroid_HaskellActivity_event(
     static int served;
     /* Only here: the state of an activity is for the code that made it. */
     if (event == 0 && pending) current = pending;
-    int port = event == 0 && !served++ ? PORT : 0;
-    return katdroid_dispatch(current, port, env, this, state, event, argument);
+    return katdroid_dispatch(current, event == 0 && !served++, env, this, state, event, argument);
 }
 
 /* On the interpreter's thread. The change is for the app's own thread, if Java
@@ -167,41 +165,66 @@ void katdroid_install(void *handler) {
         (*env)->GetStaticMethodID(env, activity_class, "restart", "()V"));
 }
 
+/* The names under which adb reaches this process, as `adb forward` takes them
+   after "localabstract:": katdroid-PID-ghci, and the same for stdout and
+   stderr. Unlike a port they need no permission and tell who connects. Were
+   one taken by another app, that app would be taken for this one. */
+static int listen_as(const char *what) {
+    struct sockaddr_un address = { .sun_family = AF_UNIX };
+    int length = snprintf(address.sun_path + 1, sizeof address.sun_path - 1, "katdroid-%d-%s", getpid(), what);
+    int listening = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (bind(listening, (struct sockaddr *)&address, offsetof(struct sockaddr_un, sun_path) + 1 + length)
+        || listen(listening, 1)) {
+        perror("katdroid: a name for adb");
+        abort();
+    }
+    return listening;
+}
+
+/* Takes one connection, then no more: only one GHCi can use the process, as
+   what the loader holds for one is in the way of the next. Any app may
+   connect, so all but adb, which is root or Android's user "shell", and this
+   app itself are turned away. */
+int katdroid_accept(int listening) {
+    for (;;) {
+        int connected = accept4(listening, NULL, NULL, SOCK_CLOEXEC);
+        if (connected < 0) continue;
+        struct ucred peer;
+        socklen_t size = sizeof peer;
+        if (!getsockopt(connected, SOL_SOCKET, SO_PEERCRED, &peer, &size)
+            && (peer.uid == 0 || peer.uid == 2000 || peer.uid == getuid())) {
+            close(listening);
+            return connected;
+        }
+        close(connected);
+    }
+}
+
 /* Sends what the process prints on file descriptor 1 or 2 to whoever connects.
    ghcid needs that: it has the code print a mark to each to know that a
-   command is done. Only the first to connect gets it, as only one GHCi can use
-   the process: what the loader holds for one is in the way of the next. */
-struct output { int descriptor, port; };
+   command is done. */
+struct output { int descriptor, listening; };
 
 static void *print_to_socket(void *argument) {
     const struct output *output = argument;
-    struct sockaddr_in address = {
-        .sin_family = AF_INET,
-        .sin_port = htons(output->port),
-        .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
-    };
-    int one = 1, listening = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    setsockopt(listening, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    if (bind(listening, (struct sockaddr *)&address, sizeof address) || listen(listening, 1)) {
-        perror("katdroid: output");
-        return NULL;
-    }
-    int connected;
-    while ((connected = accept(listening, NULL, NULL)) < 0);
-    close(listening);
+    int connected = katdroid_accept(output->listening);
     dup2(connected, output->descriptor);
     close(connected);
     return NULL;
 }
 
-void katdroid_print_to(int port) {
+/* Returns what to accept GHCi on. */
+int katdroid_listen(void) {
     static struct output outputs[2];
     signal(SIGPIPE, SIG_IGN);
+    int listening = listen_as("ghci");
+    outputs[0] = (struct output){ .descriptor = 1, .listening = listen_as("stdout") };
+    outputs[1] = (struct output){ .descriptor = 2, .listening = listen_as("stderr") };
     for (int i = 0; i < 2; i++) {
         pthread_t thread;
-        outputs[i] = (struct output){ .descriptor = i + 1, .port = port + i + 1 };
         pthread_create(&thread, NULL, print_to_socket, &outputs[i]);
     }
+    return listening;
 }
 
 JNIEXPORT jint JNI_OnLoad(JavaVM *machine, void *reserved) {

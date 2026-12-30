@@ -6,44 +6,54 @@
 module Host () where
 
 import Control.Concurrent (forkOS)
-import Control.Exception (finally)
+import Control.Exception (uninterruptibleMask)
 import Control.Monad (void, when)
+import Data.IORef (newIORef)
 import Data.Int (Int32, Int64)
 import Data.Text qualified as Text
 import Foreign (Ptr, StablePtr, castStablePtrToPtr, deRefStablePtr, nullPtr)
-import Foreign.C (CString, CInt (..), peekCString, withCString)
-import IServ.Remote.Interpreter (startInterpreter')
-import System.Mem (performMajorGC)
+import Foreign.C (CBool (..), CInt (..), CString, peekCString, withCString)
+import GHC.IO.Device (IODeviceType (Stream))
+import GHC.IO.Handle.FD (fdToHandle')
+import GHCi.Message (Pipe (..))
+import GHCi.Server (serv)
+import IServ.Remote.Interpreter (hook)
+import System.IO (BufferMode (NoBuffering), IOMode (ReadWriteMode), hSetBuffering)
 
 import Application (Handler)
 import JNI (Env (..), Object (..), Value (..))
 import JNI qualified
 
--- | Sends what the process prints to whoever connects to the two ports that
--- follow the one given.
-foreign import ccall "katdroid_print_to"
-    printTo :: CInt -> IO ()
+foreign import ccall "katdroid_listen"
+    listen :: IO CInt
 
--- | Serves GHCi, keeping the packages that it sends in a directory. The
--- interpreter listens on the loopback address alone.
+foreign import ccall "katdroid_accept"
+    accept :: CInt -> IO CInt
+
+-- | Lets one GHCi in over adb, keeping the packages that it sends in a
+-- directory. Returns once adb can connect.
 foreign export ccall "katdroid_serve"
-    serve :: CInt -> CString -> IO ()
+    serve :: CString -> IO ()
 
-serve :: CInt -> CString -> IO ()
-serve port directory = do
+serve :: CString -> IO ()
+serve directory = do
     path <- peekCString directory
-    printTo port
-    -- It ends with an exception when GHCi goes, and only the collector closes
-    -- its port then. Left open, that would keep the next GHCi waiting.
-    void (forkOS (startInterpreter' False False path (fromIntegral port) `finally` performMajorGC))
+    listening <- listen
+    void . forkOS $ do
+        connected <- fromIntegral <$> accept listening
+        handle <- fdToHandle' connected (Just Stream) True "GHCi" ReadWriteMode True
+        hSetBuffering handle NoBuffering
+        leftovers <- newIORef Nothing
+        let pipe = Pipe{pipeRead = handle, pipeWrite = handle, pipeLeftovers = leftovers}
+        uninterruptibleMask $ serv False (hook False False path pipe) pipe
 
 -- | Passes an event on to the handler, if there is one yet. The first time
 -- that there is none, it starts to serve.
 foreign export ccall "katdroid_dispatch"
-    dispatch :: StablePtr Handler -> CInt -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
+    dispatch :: StablePtr Handler -> CBool -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
 
-dispatch :: StablePtr Handler -> CInt -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
-dispatch handler port env' this' state event argument
+dispatch :: StablePtr Handler -> CBool -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
+dispatch handler serves env' this' state event argument
     | castStablePtrToPtr handler /= nullPtr = do
         handle <- deRefStablePtr handler
         handle env' this' state event argument
@@ -53,10 +63,10 @@ dispatch handler port env' this' state event argument
             waiting <- JNI.string env "Waiting for GHCi"
             JNI.run env view "setText" "(Ljava/lang/CharSequence;)V" [L waiting]
             JNI.run env this "setContentView" "(Landroid/view/View;)V" [L view]
-            when (port /= 0) $ do
+            when (serves /= 0) $ do
                 cache <- JNI.call env this "getCacheDir" "()Ljava/io/File;" []
                 path <- JNI.text env =<< JNI.call env cache "getPath" "()Ljava/lang/String;" []
-                withCString (Text.unpack path) (serve port)
+                withCString (Text.unpack path) serve
         pure state
   where
     env = Env env'

@@ -103,20 +103,20 @@ edit() {
     mv "$work/App.hs" "$work/haskell/App.hs"
 }
 
-# Edits run in the development build without another install, and what takes
-# the code listens on no address that others reach. KATDROID_EDITS says how
-# many, to see what a long session does.
+# Edits run in the development build without another install, and once GHCi has
+# connected the app takes no more connections. KATDROID_EDITS says how many
+# edits, to see what a long session does.
 loop() {
-    local ports failure=0
+    local open uid failure=0
     # Of its own group, so that ghcid can be stopped with all it started.
     setsid nix run --accept-flake-config path:.#gps-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
     pids+=("-$!")
     logged 'kept from before: [0-9]*' 90 || { tail -30 "$work/output"; return 1; }
-    # GHCi's: those for output close once it has connected.
-    ports=$(adb shell cat /proc/net/tcp /proc/net/tcp6 \
-        | sed -n 's/^ *[0-9]*: \([^ ]*:1B6[234]\) [^ ]* 0A .*/\1/p' | sort | paste -sd ' ')
-    if [ "$ports" != 0100007F:1B62 ]; then
-        echo "listens on: $ports"
+    uid=$(adb shell pm list packages -U katdroid.gps.dev | sed -n 's/.*uid://p')
+    open=$(adb shell cat /proc/net/unix | grep ' 00010000 .*@katdroid-' || true
+        adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v uid="$uid" '$4 == "0A" && $8 == uid')
+    if [ -z "$uid" ] || [ -n "$open" ]; then
+        echo "user $uid listens: $open"
         failure=1
     fi
     for i in $(seq "${KATDROID_EDITS:-3}"); do
@@ -155,7 +155,7 @@ with_sources() {
     return $failure
 }
 
-# Not left on the phone, as any program there can have it run code.
+# Not left on the phone, where it is no use without ghcid.
 loop_removed() {
     local failure=0
     with_sources loop || failure=1

@@ -27,5 +27,8 @@ nix run .#gps-ghcid test/gps/haskell  # runs each saved edit in the app
 nix run .#gps-quick test/gps/haskell  # compiles what changed and installs it
 ```
 
+The first installs a development build beside the app, which runs what adb
+hands it until ghcid has connected, and after that only what ghcid does.
+
 `lib.x86_64-linux.haskellApp` makes both for an app of your own: see
 [app/default.nix](app/default.nix), and [test/gps](test/gps) for an example.

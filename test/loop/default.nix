@@ -18,6 +18,7 @@ buildPackages.runCommand "feedback-loop"
       buildPackages.aapt
       buildPackages.haskellPackages.ghcid
       buildPackages.procps
+      buildPackages.socat
     ];
   }
   ''
@@ -38,51 +39,61 @@ buildPackages.runCommand "feedback-loop"
     ${stdenv.cc}/bin/${stdenv.cc.targetPrefix}clang ${./process.c} -o process -ldl \
       -Wl,--dynamic-linker=${android-runtime}/linker64 -Wl,-rpath,${android-runtime}
     mkdir packages modules
+    # The names that the app listens under.
+    listening() {
+      sed -n "s/.* 00010000 .*@katdroid-$process-\\(.*\\)/\\1/p" /proc/net/unix | sort | paste -sd ' '
+    }
     start() {
       ${stdenv.hostPlatform.emulator buildPackages} \
         -E LD_LIBRARY_PATH=${android-runtime}:${app.libraries.development}/lib \
         ./process packages > process.log 2>&1 &
       process=$!
-      for _ in $(seq 100); do [ $(listening | wc -l) -ge 3 ] && return; sleep 0.1; done
-      fail "listens on: $(listening | paste -sd ' ')"
+      for _ in $(seq 100); do [ "$(listening)" = "ghci stderr stdout" ] && break; sleep 0.1; done
+      [ "$(listening)" = "ghci stderr stdout" ] || fail "listens as: $(listening)"
+      # No port: another app could connect to one, or another machine.
+      if cat /proc/net/tcp /proc/net/tcp6 2> /dev/null | grep ' 0A '; then fail "listens on a port"; fi
+      # In place of adb.
+      forwards=()
+      for name in 7010:ghci 7011:stdout 7012:stderr; do
+        socat TCP-LISTEN:''${name%:*},bind=127.0.0.1,reuseaddr \
+          ABSTRACT-CONNECT:katdroid-$process-''${name#*:} &
+        forwards+=($!)
+      done
+      for _ in $(seq 100); do [ $(grep -c ' 0A ' /proc/net/tcp) = 3 ] && return; sleep 0.1; done
+      fail "socat does not listen"
     }
+    stop() { kill $process ''${forwards[@]} 2> /dev/null || true; }
+    ghci_runs() { pgrep -f -- --interactive > /dev/null; }
 
-    # Its two ports for output and the one for GHCi, and no address but the
-    # loopback one.
-    listening() {
-      cat /proc/net/tcp /proc/net/tcp6 2> /dev/null | sed -n 's/^ *[0-9]*: \([^ ]*\) [^ ]* 0A .*/\1/p'
-    }
     start
-    [ "$(listening | sort | paste -sd ' ')" = "0100007F:1B62 0100007F:1B63 0100007F:1B64" ] \
-      || fail "listens on: $(listening | paste -sd ' ')"
-
     cp --no-preserve=mode ${./App.hs} modules/App.hs
     cd modules
-    ghcid -c ${lib.getExe app.ghci} --test Reload.reload > ../ghcid.log 2>&1 &
+    # Runs on for a while after the app has the new code.
+    ghcid -c ${lib.getExe app.ghci} \
+      --test 'Reload.reload >> Control.Concurrent.threadDelay 2000000' > ../ghcid.log 2>&1 &
     cd ..
     await "version 1: 3.75" answers
+    [ -z "$(listening)" ] || fail "still listens as: $(listening)"
+    # While that code runs, so that ghcid interrupts it.
     sed -i 's/"version 1/"version 2/' modules/App.hs
     await "version 2: 3.75" answers
 
-    # What ghcid does when a file is saved while code runs.
-    kill -INT -- "-$(ps -o pgid= -p $(pgrep -f -- --interactive | head -n 1) | tr -d ' ')"
-    sed -i 's/"version 2/"version 3/' modules/App.hs
-    await "version 3: 3.75" answers
-
-    # GHCi is not left behind, and the app does not keep another one waiting.
+    # GHCi is not left behind.
     pkill -KILL -x ghcid
-    for _ in $(seq 100); do pgrep -f -- --interactive > /dev/null || break; sleep 0.1; done
-    if pgrep -f -- --interactive; then fail "GHCi outlives ghcid"; fi
-    for _ in $(seq 100); do [ -z "$(listening)" ] && break; sleep 0.1; done
-    [ -z "$(listening)" ] || fail "still listens on: $(listening | paste -sd ' ')"
-    kill $process
+    for _ in $(seq 100); do ghci_runs || break; sleep 0.1; done
+    if ghci_runs; then fail "GHCi outlives ghcid"; fi
+    stop
 
-    # Nor does it take all the memory there is.
+    # Nor does it take all the memory there is, though it has more to do.
     start
     cd modules
-    KATDROID_GHCI_MEMORY=100 timeout 60 ${lib.getExe app.ghci} < /dev/null > ../ghcid.log 2>&1 || true
+    tail -f /dev/null | KATDROID_GHCI_MEMORY=100 ${lib.getExe app.ghci} > ../ghcid.log 2>&1 &
     cd ..
-    grep 'more than 100 MB of memory' ghcid.log || fail "does not say that memory ran out"
+    for _ in $(seq 300); do grep 'more than 100 MB of memory' ghcid.log && break; sleep 0.1; done
+    for _ in $(seq 20); do ghci_runs || break; sleep 0.1; done
+    if ghci_runs; then fail "GHC goes on past its limit"; fi
+    grep 'more than 100 MB of memory' ghcid.log > /dev/null || fail "does not say that memory ran out"
+    stop
 
     # A release has neither the interpreter nor what lets a debugger in; the
     # same looks find both in the development build.
