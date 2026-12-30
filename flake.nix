@@ -54,85 +54,12 @@
         hello = cross.hello;
         # The GHC that cross-compiles to the phone.
         ghc = cross.haskellPackages.ghc;
-        # A Haskell shared library built with it, with the libraries it
-        # needs that a phone does not have: what an app would put in an APK
-        # to call Haskell from C.
-        haskell-library =
-          let
-            tool = name: "${cross.stdenv.cc.bintools}/bin/${cross.stdenv.cc.targetPrefix}${name}";
-            # Where the libraries GHC's runtime needs are, built for the phone.
-            libraries = map (package: "${nixpkgs.lib.getLib package}/lib") [
-              cross.gmp
-              cross.libffi
-              cross.numactl
-            ];
-          in
-          pkgs.runCommand "libanswer" { } ''
-            mkdir -p $out/lib $out/licenses build
-            ${cross.haskellPackages.ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc \
-              -shared -flink-rts -threaded -no-hs-main -O1 \
-              -outputdir build \
-              -optl-Wl,-soname,libanswer.so \
-              -o $out/lib/libanswer.so \
-              ${./test/Answer.hs}
-
-            needed() {
-              ${tool "readelf"} -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p'
-            }
-            defined() {
-              ${tool "nm"} -D --defined-only "$@" | sed -n 's/.* [A-Za-z] \([^@]*\).*/\1/p'
-            }
-
-            # Each library needed is the phone's, or is copied beside the
-            # one that needs it; an APK carries only names that end in .so.
-            pending=($out/lib/libanswer.so)
-            while [ ''${#pending[@]} -gt 0 ]; do
-              library=''${pending[0]}
-              pending=("''${pending[@]:1}")
-              for name in $(needed "$library"); do
-                [ -e ${cross.bionic}/lib/$name ] || [ -e $out/lib/$name ] && continue
-                [[ $name == *.so ]]
-                for directory in ${toString libraries}; do
-                  if [ -e $directory/$name ]; then
-                    cp -L $directory/$name $out/lib/
-                    pending+=($out/lib/$name)
-                  fi
-                done
-                [ -e $out/lib/$name ]
-              done
-            done
-
-            # The linker lets a shared library leave symbols undefined; the
-            # phone's does not, so each must be in a library that is loaded.
-            defined $out/lib/*.so ${cross.bionic}/lib/*.so | sort -u > provided
-            ${tool "nm"} -D --undefined-only $out/lib/libanswer.so \
-              | sed -n 's/^ *U \([^@]*\).*/\1/p' | sort -u > wanted
-            comm -23 wanted provided > missing
-            if [ -s missing ]; then
-              echo "undefined in libanswer.so and in no library it loads:"
-              cat missing
-              exit 1
-            fi
-            grep -qx katdroid_answer provided
-            grep -qx hs_init provided
-
-            # Those of all that is now in the libraries, but for LLVM's
-            # runtime: its license asks for no notice in what is compiled
-            # with it. Bionic's part is the startup objects.
-            license() {
-              mkdir $out/licenses/$1
-              cp -r --no-preserve=mode "''${@:2}" $out/licenses/$1
-            }
-            for source in ${cross.gmp.src} ${cross.libffi.src}; do tar xf $source; done
-            license gmp gmp-*/COPYING*
-            license libffi libffi-*/LICENSE
-            license numactl ${cross.numactl.src}/LICENSE*
-            license bionic ${cross.bionic.source}/libc/NOTICE
-            license ghc ${cross.haskellPackages.ghc.src}/LICENSE
-            for package in base ghc-bignum ghc-internal ghc-prim; do
-              license $package ${cross.haskellPackages.ghc.src}/libraries/$package/LICENSE
-            done
-          '';
+        # A Haskell shared library built with it.
+        haskell-library = cross.callPackage ./haskell-library.nix {
+          name = "answer";
+          sources = [ ./test/Answer.hs ];
+          exports = [ "katdroid_answer" ];
+        };
         # What an app is compiled against: the classes of Android's API,
         # empty, and the platform's resources.
         android-jar = pkgs.callPackage ./android-jar { };
