@@ -116,7 +116,9 @@
             grep -qx katdroid_answer provided
             grep -qx hs_init provided
 
-            # Those of all that is now in the libraries.
+            # Those of all that is now in the libraries, but for LLVM's
+            # runtime: its license asks for no notice in what is compiled
+            # with it. Bionic's part is the startup objects.
             license() {
               mkdir $out/licenses/$1
               cp -r --no-preserve=mode "''${@:2}" $out/licenses/$1
@@ -125,6 +127,7 @@
             license gmp gmp-*/COPYING*
             license libffi libffi-*/LICENSE
             license numactl ${cross.numactl.src}/LICENSE*
+            license bionic ${cross.bionic.source}/libc/NOTICE
             license ghc ${cross.haskellPackages.ghc.src}/LICENSE
             for package in base ghc-bignum ghc-internal ghc-prim; do
               license $package ${cross.haskellPackages.ghc.src}/libraries/$package/LICENSE

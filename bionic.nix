@@ -122,6 +122,8 @@ stdenvNoCC.mkDerivation {
   # to do to them.
   dontFixup = true;
 
+  passthru.source = bionic;
+
   meta = {
     description = "Android's libc, as headers, link-time stubs and startup objects";
     homepage = "https://android.googlesource.com/platform/bionic/";
