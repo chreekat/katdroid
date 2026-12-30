@@ -103,26 +103,29 @@ edit() {
     mv "$work/App.hs" "$work/haskell/App.hs"
 }
 
-# An edit runs in the development build without another install, and what
-# takes the code listens on no address that others reach.
+# Edits run in the development build without another install, and what takes
+# the code listens on no address that others reach. KATDROID_EDITS says how
+# many, to see what a long session does.
 loop() {
-    local ports
+    local ports failure=0
     # Of its own group, so that ghcid can be stopped with all it started.
     setsid nix run --accept-flake-config path:.#gps-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
     pids+=("-$!")
     logged 'kept from before: [0-9]*' 90 || { tail -30 "$work/output"; return 1; }
+    # GHCi's: those for output close once it has connected.
     ports=$(adb shell cat /proc/net/tcp /proc/net/tcp6 \
         | sed -n 's/^ *[0-9]*: \([^ ]*:1B6[234]\) [^ ]* 0A .*/\1/p' | sort | paste -sd ' ')
-    if [ "$ports" != "0100007F:1B62 0100007F:1B63 0100007F:1B64" ]; then
+    if [ "$ports" != 0100007F:1B62 ]; then
         echo "listens on: $ports"
-        return 1
+        failure=1
     fi
-    for word in first second third; do
+    for i in $(seq "${KATDROID_EDITS:-3}"); do
         # As long as an editor's user takes at the least.
         sleep 2
-        edit "$word edit"
-        logged "$word edit: [0-9]*" 30 || { tail -30 "$work/output"; return 1; }
+        edit "edit $i"
+        logged "edit $i: [0-9]*" 30 || { tail -30 "$work/output"; return 1; }
     done
+    return $failure
 }
 
 # The same for the compiled build that keeps what GHC made.
