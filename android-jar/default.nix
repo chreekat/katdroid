@@ -9,10 +9,24 @@
 }:
 let
   sources = callPackage ./sources.nix { };
-  stubs = callPackage ./stubs.nix {
-    inherit sources;
-    metalava = callPackage ./metalava.nix { };
+  metalava = callPackage ./metalava.nix { };
+  stubs = callPackage ./stubs.nix { inherit sources metalava; };
+  # The part that a JDK has too, for compiling Java 9 or later: javac then
+  # takes it as the module java.base.
+  coreStubs = callPackage ./stubs.nix {
+    inherit sources metalava;
+    repositories = [
+      "external/conscrypt"
+      "external/icu"
+      "libcore"
+    ];
+    extraClasses = map (name: "${lambdaStubs}/invoke/${name}.java") [
+      "LambdaMetafactory"
+      "SerializedLambda"
+      "StringConcatFactory"
+    ];
   };
+  lambdaStubs = "${sources.lambdaStubs}/libcore/ojluni/src/lambda/java/java/lang";
   resources = callPackage ./resources.nix {
     inherit sources;
     apiLevel = "36";
@@ -22,7 +36,7 @@ in
 runCommand "android-jar-36"
   {
     nativeBuildInputs = [ zip ];
-    passthru = { inherit stubs resources; };
+    passthru = { inherit stubs coreStubs resources lambdaStubs; };
     meta = {
       description = "What an Android app is compiled against";
       homepage = "https://source.android.com/";

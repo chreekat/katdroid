@@ -119,6 +119,8 @@
         # What an app is compiled against: the classes of Android's API,
         # empty, and the platform's resources.
         android-jar = pkgs.callPackage ./android-jar { };
+        # What ANDROID_HOME is to point at for Gradle to build an app.
+        android-sdk = pkgs.callPackage ./sdk { androidJar = self.packages.${system}.android-jar; };
         # An app that shows what the Haskell library answers.
         test-app = pkgs.callPackage ./test/app {
           androidJar = "${self.packages.${system}.android-jar}/android.jar";

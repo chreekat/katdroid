@@ -140,6 +140,24 @@ in
   );
   notices = files "android-notices" "sha256-DeE+uJ3TBxFDoqK2gIOcFmTjxU6Yt5EGS5nfpN/QKLk=" notices;
 
+  # What javac refers to from the code it writes for lambdas and the like.
+  # Android has none of it: D8 replaces such code. The first three are not in
+  # the text of the API.
+  lambdaStubs = files "android-lambda-stubs" "sha256-EXMxa+u8ODCGIODnBrBxOc6wdnFvQ5YAD1rCnTcm0j8=" {
+    libcore = map (name: "ojluni/src/lambda/java/java/lang/${name}.java") [
+      "invoke/LambdaMetafactory"
+      "invoke/SerializedLambda"
+      "invoke/StringConcatFactory"
+      "invoke/CallSite"
+      "invoke/LambdaConversionException"
+      "invoke/MethodHandle"
+      "invoke/MethodHandles"
+      "invoke/MethodType"
+      "invoke/StringConcatException"
+      "runtime/SwitchBootstraps"
+    ];
+  };
+
   # The annotations that metalava's stubs carry.
   annotations =
     directory "tools/metalava" "stub-annotations/src/main/java"
