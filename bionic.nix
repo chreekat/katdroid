@@ -110,6 +110,8 @@ stdenvNoCC.mkDerivation {
 
   buildPhase = ''
     mkdir -p $out/lib
+    # The startup objects end up in what is linked with them.
+    cp ${bionic}/libc/NOTICE $out/
     # ndkstubgen's names for the API levels that have no number yet; none is
     # needed for a numbered one.
     echo '{}' > api-levels.json
