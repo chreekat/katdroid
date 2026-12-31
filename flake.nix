@@ -84,6 +84,8 @@
         # An app that shows what the Haskell library answers.
         test-app = apk {
           name = "katdroid-answer";
+          # For bin/phone-check to run something as this app.
+          linkFlags = [ "--debug-mode" ];
           source = ./test/app;
           native = answer;
         };
@@ -105,6 +107,11 @@
         # An app with resources, assets and an Android library: MapLibre.
         map-app = map.release;
         map-ghcid = map.ghcid;
+        # For bin/phone-check: whether an app is let in where adb is.
+        connect = pkgs.runCommand "connect" { } ''
+          mkdir -p $out/bin
+          ${cross.stdenv.cc}/bin/${cross.stdenv.cc.targetPrefix}cc ${./test/loop/connect.c} -o $out/bin/connect
+        '';
       };
 
       checks.${system} = {
