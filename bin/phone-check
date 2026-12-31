@@ -92,12 +92,17 @@ later() {
     return 1
 }
 
+# Of the screen.
+middle() {
+    adb shell wm size | sed -n '$s/.* \([0-9]*\)x\([0-9]*\)/\1 \2/p' | awk '{print $1 / 2, $2 / 2}'
+}
+
 # The first run has a position, whichever of the phone's ways to know gives
 # it. The second has at least as many as the first had kept, and goes on
 # following the phone while its activity is gone from a dark screen. A touch
 # ends that, and another begins it again.
 gps() {
-    local kept pid middle dark=0
+    local kept pid dark=0
     install gps-app || return
     check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 || return
     kept=${answer##* }
@@ -108,12 +113,11 @@ gps() {
     fi
 
     pid=$(adb shell pidof katdroid.gps)
-    middle=$(adb shell wm size | sed -n '$s/.* \([0-9]*\)x\([0-9]*\)/\1 \2/p' | awk '{print $1 / 2, $2 / 2}')
-    # shellcheck disable=SC2086
-    adb shell input tap $middle
+    # shellcheck disable=SC2046
+    adb shell input tap $(middle)
     later "$pid" 'no longer tracking$' 10 0 || return
-    # shellcheck disable=SC2086
-    adb shell input tap $middle
+    # shellcheck disable=SC2046
+    adb shell input tap $(middle)
     later "$pid" 'tracking$' 10 "$lines" || return
 
     adb shell input keyevent HOME
@@ -128,11 +132,26 @@ gps() {
     return $dark
 }
 
+# How evenly the app $1 drew what is Android's own, the symbols among it.
+frames() {
+    adb shell dumpsys gfxinfo "$1" | grep -E '^(Total frames|Janky frames:|[0-9]+th percentile)' | paste -sd ' '
+}
+
 # MapLibre says so if it lacks something for the map, such as its letters.
+# Once it is drawn the camera moves for five seconds, and symbols with it. A
+# touch has an answer.
 map() {
-    local errors
+    local errors pid
     install map-app && check map-app katdroid.map 'map drawn, areas at its edge: [1-9]$' 30 || return
-    errors=$(adb logcat -d --pid="$(adb shell pidof katdroid.map)" | grep ' E Mbgl' || true)
+    pid=$(adb shell pidof katdroid.map)
+    later "$pid" 'symbols moved .*' 15 0 || return
+    frames katdroid.map
+    adb exec-out screencap -p > "$screenshots/map-app-moved.png"
+    echo "screenshot: $screenshots/map-app-moved.png"
+    # shellcheck disable=SC2046
+    adb shell input tap $(middle)
+    later "$pid" 'touched at .*' 10 "$lines" || return
+    errors=$(adb logcat -d --pid="$pid" | grep ' E Mbgl' || true)
     adb shell am force-stop katdroid.map
     [ -z "$errors" ] || { echo "$errors"; return 1; }
 }
@@ -171,9 +190,9 @@ logged() {
     echo "after $(((${EPOCHREALTIME/./} - started) / 1000)) ms: $1"
 }
 
-# Has the GPS app log $1 where it logged "kept from before".
+# Has the app log $2 where it logged $1.
 edit() {
-    sed "s/kept from before/$1/" test/gps/haskell/App.hs > "$work/App.hs"
+    sed "s/$1/$2/" "$sources/App.hs" > "$work/App.hs"
     mv "$work/App.hs" "$work/haskell/App.hs"
 }
 
@@ -202,7 +221,7 @@ loop() {
     for i in $(seq "${KATDROID_EDITS:-3}"); do
         # As long as an editor's user takes at the least.
         sleep 2
-        edit "edit $i"
+        edit "kept from before" "edit $i"
         logged "edit $i: [0-9]*" 30 || { tail -30 "$work/output"; return 1; }
     done
     if [ -z "$service" ] || [ "$(services)" != "$service" ]; then
@@ -216,7 +235,7 @@ loop() {
 quick() {
     XDG_CACHE_HOME=$work nix run --accept-flake-config path:.#gps-quick "$work/haskell" || return
     logged 'kept from before: [0-9]*' 20 || return
-    edit "compiled edit"
+    edit "kept from before" "compiled edit"
     XDG_CACHE_HOME=$work nix run --accept-flake-config path:.#gps-quick "$work/haskell" > "$work/output" 2>&1 &
     logged 'compiled edit: [0-9]*' 60 || { tail -30 "$work/output"; return 1; }
     if grep 'Compiling JNI' "$work/output"; then
@@ -225,12 +244,30 @@ quick() {
     fi
 }
 
-# Runs $1 with a copy of the GPS app's Haskell to edit and the apps' log.
+# An edit takes the place of the code that draws the map, and draws it anew.
+# GHC's interpreter moves the symbols then.
+map_loop() {
+    setsid nix run --accept-flake-config path:.#map-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
+    pids+=("-$!")
+    logged 'map drawn, areas at its edge: [1-9]' 90 || { tail -30 "$work/output"; return 1; }
+    for i in 1 2 3; do
+        logged "symbols moved .*" 15 || return
+        grep -oE 'symbols moved .*' "$work/log" | tail -1
+        frames katdroid.map.dev
+        : > "$work/log"
+        edit "map drawn" "edit $i drawn"
+        logged "edit $i drawn, areas at its edge: [1-9]" 30 || { tail -30 "$work/output"; return 1; }
+    done
+    if grep 'failed: ' "$work/log"; then return 1; fi
+}
+
+# Runs $1 with a copy of the Haskell in $2 to edit and the apps' log.
 with_sources() {
-    local failure=0 pids=()
+    local failure=0 pids=() sources=$2
     work=$(mktemp -d)
-    cp -r --no-preserve=mode test/gps/haskell "$work/haskell"
-    adb logcat -T 1 -s katdroid:I > "$work/log" &
+    cp -r --no-preserve=mode "$sources" "$work/haskell"
+    # Appends, as the log may be emptied.
+    adb logcat -T 1 -s katdroid:I >> "$work/log" &
     pids+=("$!")
     $1 || failure=1
     kill -- "${pids[@]}"
@@ -239,22 +276,29 @@ with_sources() {
     return $failure
 }
 
+edited_map() {
+    local failure=0
+    with_sources map_loop test/map/haskell || failure=1
+    adb uninstall katdroid.map.dev || failure=1
+    return $failure
+}
+
 # Not left on the phone, where it is no use without ghcid.
 development() {
     local failure=0
     others || failure=1
-    with_sources loop || failure=1
+    with_sources loop test/gps/haskell || failure=1
     adb uninstall katdroid.gps.dev || failure=1
     return $failure
 }
 
 # All of them first, so that the phone is not left waiting for a build.
 # One that does not build fails in its turn.
-nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,map-app,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
+nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,map-app,map-ghcid,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
 
 failed=()
 for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" \
-    map "with_sources quick" gps development; do
+    map edited_map "with_sources quick test/gps/haskell" gps development; do
     echo "== $app"
     $app || failed+=("$app")
 done
