@@ -1,0 +1,8 @@
+{
+  "type": "Feature",
+  "properties": {},
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[24.6, 60.05], [25.3, 60.05], [25.3, 60.29], [24.6, 60.29], [24.6, 60.05]]]
+  }
+}
