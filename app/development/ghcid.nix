@@ -23,20 +23,17 @@ buildPackages.writeShellScriptBin "${name}-ghcid" ''
   : > "$KATDROID_GHCI_LOG"
   trap 'cat "$KATDROID_GHCI_LOG"' EXIT
 
-  pid=$(${callPackage ./start.nix { }} ${development})
+  name=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  ${callPackage ./start.nix { }} ${development} "$name"
   # Until the app listens: adb takes a connection whether it does or not.
-  until $adb shell cat /proc/net/unix | grep "@katdroid-$pid-stderr" > /dev/null; do
-    $adb shell ps -p "$pid" | grep "$pid" > /dev/null || {
-      $adb logcat -d -b crash | tail -30
-      exit 1
-    }
-    sleep 0.1
-  done
+  listens() { $adb shell cat /proc/net/unix | grep "@katdroid-$name-stderr" > /dev/null; }
+  for _ in $(seq 200); do listens && break; sleep 0.1; done
+  listens || { echo "the app does not listen" >&2; exit 1; }
   trap 'for port in 7010 7011 7012; do $adb forward --remove tcp:$port; done 2> /dev/null
     cat "$KATDROID_GHCI_LOG"' EXIT
-  $adb forward tcp:7010 "localabstract:katdroid-$pid-ghci" > /dev/null
-  $adb forward tcp:7011 "localabstract:katdroid-$pid-stdout" > /dev/null
-  $adb forward tcp:7012 "localabstract:katdroid-$pid-stderr" > /dev/null
+  $adb forward tcp:7010 "localabstract:katdroid-$name-ghci" > /dev/null
+  $adb forward tcp:7011 "localabstract:katdroid-$name-stdout" > /dev/null
+  $adb forward tcp:7012 "localabstract:katdroid-$name-stderr" > /dev/null
 
   ${lib.getExe buildPackages.haskellPackages.ghcid} \
     -c "$(printf '%q ' ${lib.getExe ghci} "$@")" --test Reload.reload

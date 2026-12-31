@@ -3,7 +3,6 @@
 #define _GNU_SOURCE
 #include <Rts.h>
 #include <dlfcn.h>
-#include <jni.h>
 #include <malloc.h>
 #include <pthread.h>
 #include <signal.h>
@@ -17,12 +16,12 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-int64_t katdroid_dispatch(void *handler, bool serves, void *env, void *this, int64_t state, int32_t event, void *argument);
+#include "katdroid.h"
+
+int64_t katdroid_dispatch(void *handler, void *env, void *from, int64_t state, int32_t number, void *argument);
 
 /* Handlers: see Host.hs. */
 static void *current, *_Atomic pending;
-static JavaVM *vm;
-static jclass activity_class;
 
 /* The memory that GHC's loader puts code in, kept from everything else in the
    process. Code calls what is in this library with 32-bit offsets, so it is
@@ -143,35 +142,27 @@ void katdroid_init(void) {
     if (error) { fprintf(stderr, "katdroid: %s\n", error); abort(); }
 }
 
-JNIEXPORT jlong Java_katdroid_HaskellActivity_event(
-    JNIEnv *env, jobject this, jlong state, jint event, jobject argument) {
-    static int served;
-    /* Only here: the state of an activity is for the code that made it. */
-    if (event == 0 && pending) current = pending;
-    return katdroid_dispatch(current, event == 0 && !served++, env, this, state, event, argument);
+JNIEXPORT jlong Java_katdroid_Haskell_event(
+    JNIEnv *env, jclass class, jlong state, jint number, jobject from, jobject argument) {
+    /* Only when it starts: the state is for the code that made it. */
+    if (number == 0 && pending) current = pending;
+    return katdroid_dispatch(current, env, from, state, number, argument);
 }
 
 /* On the interpreter's thread. The change is for the app's own thread, if Java
    is there to have one. */
 void katdroid_install(void *handler) {
-    if (!vm) {
-        current = handler;
-        return;
-    }
     pending = handler;
-    JNIEnv *env;
-    (*vm)->AttachCurrentThread(vm, &env, NULL);
-    (*env)->CallStaticVoidMethod(env, activity_class,
-        (*env)->GetStaticMethodID(env, activity_class, "restart", "()V"));
+    if (!katdroid_tell_java("restart", "()V", 0)) current = handler;
 }
 
 /* The names under which adb reaches this process, as `adb forward` takes them
-   after "localabstract:": katdroid-PID-ghci, and the same for stdout and
-   stderr. Unlike a port they need no permission and tell who connects. Were
-   one taken by another app, that app would be taken for this one. */
-static int listen_as(const char *what) {
+   after "localabstract:": katdroid-NAME-ghci, and the same for stdout and
+   stderr. Unlike a port they need no permission and tell who connects. ghcid
+   makes NAME up each time, so that no other app can have taken it. */
+static int listen_as(const char *name, const char *what) {
     struct sockaddr_un address = { .sun_family = AF_UNIX };
-    int length = snprintf(address.sun_path + 1, sizeof address.sun_path - 1, "katdroid-%d-%s", getpid(), what);
+    int length = snprintf(address.sun_path + 1, sizeof address.sun_path - 1, "katdroid-%s-%s", name, what);
     int listening = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (bind(listening, (struct sockaddr *)&address, offsetof(struct sockaddr_un, sun_path) + 1 + length)
         || listen(listening, 1)) {
@@ -214,27 +205,15 @@ static void *print_to_socket(void *argument) {
 }
 
 /* Returns what to accept GHCi on. */
-int katdroid_listen(void) {
+int katdroid_listen(const char *name) {
     static struct output outputs[2];
     signal(SIGPIPE, SIG_IGN);
-    int listening = listen_as("ghci");
-    outputs[0] = (struct output){ .descriptor = 1, .listening = listen_as("stdout") };
-    outputs[1] = (struct output){ .descriptor = 2, .listening = listen_as("stderr") };
+    int listening = listen_as(name, "ghci");
+    outputs[0] = (struct output){ .descriptor = 1, .listening = listen_as(name, "stdout") };
+    outputs[1] = (struct output){ .descriptor = 2, .listening = listen_as(name, "stderr") };
     for (int i = 0; i < 2; i++) {
         pthread_t thread;
         pthread_create(&thread, NULL, print_to_socket, &outputs[i]);
     }
     return listening;
-}
-
-JNIEXPORT jint JNI_OnLoad(JavaVM *machine, void *reserved) {
-    JNIEnv *env;
-    (*machine)->GetEnv(machine, (void **)&env, JNI_VERSION_1_6);
-    /* Here, as the interpreter's thread finds only Android's classes. */
-    jclass class = (*env)->FindClass(env, "katdroid/HaskellActivity");
-    if (!class) return JNI_ERR;
-    activity_class = (*env)->NewGlobalRef(env, class);
-    vm = machine;
-    katdroid_init();
-    return JNI_VERSION_1_6;
 }

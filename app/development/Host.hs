@@ -12,7 +12,7 @@ import Data.IORef (newIORef)
 import Data.Int (Int32, Int64)
 import Data.Text qualified as Text
 import Foreign (Ptr, StablePtr, castStablePtrToPtr, deRefStablePtr, nullPtr)
-import Foreign.C (CBool (..), CInt (..), CString, peekCString, withCString)
+import Foreign.C (CInt (..), CString, peekCString, withCString)
 import GHC.IO.Device (IODeviceType (Stream))
 import GHC.IO.Handle.FD (fdToHandle')
 import GHCi.Message (Pipe (..))
@@ -25,20 +25,20 @@ import JNI (Env (..), Object (..), Value (..))
 import JNI qualified
 
 foreign import ccall "katdroid_listen"
-    listen :: IO CInt
+    listen :: CString -> IO CInt
 
 foreign import ccall "katdroid_accept"
     accept :: CInt -> IO CInt
 
--- | Lets one GHCi in over adb, keeping the packages that it sends in a
--- directory. Returns once adb can connect.
+-- | Lets one GHCi in over adb, by the name given first, keeping the packages
+-- that it sends in the directory. Returns once adb can connect.
 foreign export ccall "katdroid_serve"
-    serve :: CString -> IO ()
+    serve :: CString -> CString -> IO ()
 
-serve :: CString -> IO ()
-serve directory = do
+serve :: CString -> CString -> IO ()
+serve name directory = do
     path <- peekCString directory
-    listening <- listen
+    listening <- listen name
     void . forkOS $ do
         connected <- fromIntegral <$> accept listening
         handle <- fdToHandle' connected (Just Stream) True "GHCi" ReadWriteMode True
@@ -47,27 +47,30 @@ serve directory = do
         let pipe = Pipe{pipeRead = handle, pipeWrite = handle, pipeLeftovers = leftovers}
         uninterruptibleMask $ serv False (hook False False path pipe) pipe
 
--- | Passes an event on to the handler, if there is one yet. The first time
--- that there is none, it starts to serve.
+-- | Passes an event on to the handler, if there is one yet. Without one, the
+-- process has just started. It serves if ghcid started it, which gives a name.
 foreign export ccall "katdroid_dispatch"
-    dispatch :: StablePtr Handler -> CBool -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
+    dispatch :: StablePtr Handler -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
 
-dispatch :: StablePtr Handler -> CBool -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
-dispatch handler serves env' this' state event argument
+dispatch :: StablePtr Handler -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
+dispatch handler env' from' state number argument
     | castStablePtrToPtr handler /= nullPtr = do
         handle <- deRefStablePtr handler
-        handle env' this' state event argument
+        handle env' from' state number argument
+    | number == 0 && argument /= nullPtr = do
+        cache <- JNI.call env from "getCacheDir" "()Ljava/io/File;" []
+        path <- JNI.text env =<< JNI.call env cache "getPath" "()Ljava/lang/String;" []
+        name <- JNI.text env (Object argument)
+        0 <$ withCString (Text.unpack name) (withCString (Text.unpack path) . serve)
     | otherwise = do
-        when (event == 0) $ do
-            view <- JNI.new env "android/widget/TextView" "(Landroid/content/Context;)V" [L this]
-            waiting <- JNI.string env "Waiting for GHCi"
+        -- In each activity as it is created.
+        activity <- if number == 2 then JNI.instanceOf env from "android/app/Activity" else pure False
+        when activity $ do
+            view <- JNI.new env "android/widget/TextView" "(Landroid/content/Context;)V" [L from]
+            waiting <- JNI.string env "Waiting for ghcid, which must have started this app"
             JNI.run env view "setText" "(Ljava/lang/CharSequence;)V" [L waiting]
-            JNI.run env this "setContentView" "(Landroid/view/View;)V" [L view]
-            when (serves /= 0) $ do
-                cache <- JNI.call env this "getCacheDir" "()Ljava/io/File;" []
-                path <- JNI.text env =<< JNI.call env cache "getPath" "()Ljava/lang/String;" []
-                withCString (Text.unpack path) serve
-        pure state
+            JNI.run env from "setContentView" "(Landroid/view/View;)V" [L view]
+        pure 0
   where
     env = Env env'
-    this = Object this'
+    from = Object from'

@@ -1,9 +1,40 @@
 /* What JNI.hs needs of JNI: a table of functions that Haskell cannot call by
    name. */
-#include <jni.h>
+#include "katdroid.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+static JavaVM *vm;
+static jclass haskell;
+
+JNIEXPORT jint JNI_OnLoad(JavaVM *machine, void *reserved) {
+    JNIEnv *env;
+    (*machine)->GetEnv(machine, (void **)&env, JNI_VERSION_1_6);
+    /* Here, as a thread that Java did not start finds only Android's classes. */
+    jclass class = (*env)->FindClass(env, "katdroid/Haskell");
+    if (!class) return JNI_ERR;
+    haskell = (*env)->NewGlobalRef(env, class);
+    vm = machine;
+    katdroid_init();
+    return JNI_VERSION_1_6;
+}
+
+bool katdroid_tell_java(const char *name, const char *signature, jlong argument) {
+    if (!vm) return false;
+    JNIEnv *env;
+    int known = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) == JNI_OK;
+    if (!known) (*vm)->AttachCurrentThread(vm, (void *)&env, NULL);
+    (*env)->CallStaticVoidMethod(env, haskell, (*env)->GetStaticMethodID(env, haskell, name, signature), argument);
+    /* Android ends an app if a thread ends that Java still knows. */
+    if (!known) (*vm)->DetachCurrentThread(vm);
+    return true;
+}
+
+/* See Application.onMain. */
+void katdroid_post(void *action) {
+    katdroid_tell_java("post", "(J)V", (jlong)(intptr_t)action);
+}
 
 /* The pending exception as text, for the caller to free; it is no longer
    pending. */
@@ -89,4 +120,18 @@ jobject katdroid_keep(JNIEnv *env, jobject object) {
 
 void katdroid_release(JNIEnv *env, jobject object) {
     (*env)->DeleteGlobalRef(env, object);
+}
+
+/* Negative if there is no such class. */
+int katdroid_instance_of(JNIEnv *env, jobject object, const char *class_name) {
+    jclass class = (*env)->FindClass(env, class_name);
+    if (!class) {
+        (*env)->ExceptionClear(env);
+        return -1;
+    }
+    return (*env)->IsInstanceOf(env, object, class);
+}
+
+int katdroid_same(JNIEnv *env, jobject a, jobject b) {
+    return (*env)->IsSameObject(env, a, b);
 }
