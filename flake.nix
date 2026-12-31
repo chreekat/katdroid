@@ -52,14 +52,19 @@
         );
       haskellApp = app: cross.callPackage ./app ({ inherit apk; } // app);
       gps = import ./test/gps { inherit haskellApp; };
-      map = pkgs.callPackage ./test/map { inherit haskellApp; };
+      maplibre = pkgs.callPackage ./app/maplibre.nix { };
+      map = pkgs.callPackage ./test/map { inherit haskellApp maplibre; };
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
       overlays.default = import ./overlay.nix;
 
-      # Makes an app from its Haskell and Java: see app/default.nix.
-      lib.${system}.haskellApp = haskellApp;
+      lib.${system} = {
+        # Makes an app from its Haskell and Java: see app/default.nix.
+        inherit haskellApp;
+        # For an app with a map: see app/maplibre.nix.
+        inherit maplibre;
+      };
 
       packages.${system} = {
         # The libc the compiler links against.

@@ -9,6 +9,7 @@
   buildPackages,
   haskellPackages,
   packages,
+  ghcFlags,
 }:
 let
   target = haskellPackages.ghcWithPackages packages;
@@ -42,7 +43,7 @@ buildPackages.writeShellScriptBin "katdroid-ghci" ''
     -B$(echo ${target}/lib/*-ghc-*/lib) \
     --interactive -fexternal-interpreter -pgmi ${proxy} \
     -opti 127.0.0.1 -opti 7010 \
-    -i. -i${../haskell} "$@" ${./Reload.hs} <&0 8>&- 9>&- & ghc=$!
+    -i. -i${../haskell} ${lib.escapeShellArgs ghcFlags} "$@" ${./Reload.hs} <&0 8>&- 9>&- & ghc=$!
 
   # GHC was once seen to take all of a machine's memory, for no known cause.
   # Its own limit, +RTS -M, can leave it waiting for ever without a word.

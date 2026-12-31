@@ -22,6 +22,9 @@
   haskell,
   # Of Hackage, given haskellPackages.
   packages ? (_: [ ]),
+  # For GHC, whichever way it gets the app's Haskell: language extensions, and
+  # what else the sources take for granted.
+  ghcFlags ? [ ],
   # From here on, see apk.nix.
   appResources ? null,
   appAssets ? null,
@@ -76,7 +79,7 @@ let
         ./jni.c
       ];
       inherit packages;
-      flags = flags ++ [
+      flags = flags ++ ghcFlags ++ [
         "-i${./haskell}"
         "-optc-I${header}"
       ];
@@ -154,7 +157,7 @@ rec {
   };
 
   # Runs GHCi for whichever development build listens on this machine.
-  ghci = callPackage ./development/ghci.nix { inherit packages; };
+  ghci = callPackage ./development/ghci.nix { inherit packages ghcFlags; };
 
   # Puts the development build on the phone and keeps it up to date.
   ghcid = callPackage ./development/ghcid.nix { inherit name development ghci; };
