@@ -105,7 +105,9 @@ foreign import ccall "katdroid_post"
     post :: StablePtr (Ptr () -> IO ()) -> IO ()
 
 -- | Has the main thread run something soon, as Android's views want. For
--- threads that Haskell started; they have no 'Env' of their own.
+-- threads that Haskell started; they have no 'Env' of their own. A thread
+-- must have ended when the app's last function has: what one that lives on
+-- hands over would run beside the new code.
 onMain :: (Env -> IO ()) -> IO ()
 onMain act = post =<< newStablePtr (\env -> logging (Env env) () (act (Env env)))
 
