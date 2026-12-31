@@ -76,9 +76,12 @@ runCommand "${name}.apk"
     manifest = tree.parse(sys.argv[1]).getroot()
     print(manifest.get("package"))
     android = "{http://schemas.android.com/apk/res/android}"
-    for element in [*manifest, *(manifest.find("application") or [])]:
+    for element in [*manifest, *manifest.iterfind("application/*")]:
         if element.tag not in ("application", "uses-sdk"):
             print(sys.argv[2], "asks for", element.tag, element.get(android + "name"), file=sys.stderr)
+        minimum = element.get(android + "minSdkVersion")
+        if element.tag == "uses-sdk" and minimum and int(minimum) > ${minApiLevel}:
+            sys.exit(f"{sys.argv[2]} needs API level {minimum}, and the app runs from ${minApiLevel} on")
     PYTHON
       packages+=("$(cat package)")
     }
@@ -119,6 +122,30 @@ runCommand "${name}.apk"
     if [ -n "${path appAssets}" ]; then cp -rL --no-preserve=mode ${path appAssets}/. assets; fi
     find classes*.dex lib assets -exec touch -d 1980-01-01T00:00:00Z {} +
     TZ=UTC zip -q -X -r app.apk classes*.dex lib assets
+
+    # What Java libraries look for beside their classes. The rest is for
+    # tools, or, with what a library's licenses ask for, for the app to give.
+    python3 -I - jars/*.jar <<'PYTHON'
+    import sys, zipfile
+    files, services = {}, {}
+    for path in sys.argv[1:]:
+        jar = zipfile.ZipFile(path)
+        for name in jar.namelist():
+            if name.endswith(("/", ".class", ".kotlin_metadata")):
+                continue
+            content = jar.read(name)
+            if name.startswith("META-INF/services/"):
+                services.setdefault(name, []).append(content)
+            elif name.startswith("META-INF/"):
+                if not name.endswith((".MF", ".version", ".kotlin_module", ".pro", ".json")) and "/maven/" not in name:
+                    print(path, "has, not in the app:", name, file=sys.stderr)
+            elif files.setdefault(name, content) != content:
+                sys.exit(f"two libraries have a file {name}, and not the same")
+    files |= {name: b"\n".join(parts) for name, parts in services.items()}
+    with zipfile.ZipFile("app.apk", "a") as apk:
+        for name, content in sorted(files.items()):
+            apk.writestr(zipfile.ZipInfo(name), content, zipfile.ZIP_DEFLATED)
+    PYTHON
 
     # Android refuses an app made for API 30 or later whose resource table
     # is compressed or not at a multiple of four bytes.
