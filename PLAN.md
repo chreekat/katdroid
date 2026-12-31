@@ -268,7 +268,8 @@ Each is a part of `bin/phone-check`.
 
 Demo: the GPS app goes on in the dark, and the map is there.
 
-How chartta gets its map is open. There are three ways:
+chartta gets its map the first of these three ways, which its author chose
+on 2026-12-31:
 
 - MapLibre's library for Android, called from Haskell through JNI. It is
   what `.#map-app` does. Nix builds the APK alone, 12 MB of it, and the
@@ -344,7 +345,7 @@ The layers' symbols were plain text. Untried are chartta's own shapes, its
 labels in inverse video, and what it costs to change them, such as the
 phone's position each second.
 
-The first way is recommended: it has been built, it keeps fast feedback, and
+The first way was chosen as it has been built, it keeps fast feedback, and
 MapLibre draws the map and the symbols on it.
 
 For chartta's plan, none of it built here yet:
