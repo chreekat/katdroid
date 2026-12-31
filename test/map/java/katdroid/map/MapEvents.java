@@ -2,6 +2,7 @@ package katdroid.map;
 
 import android.content.Context;
 import katdroid.HaskellListener;
+import org.maplibre.android.geometry.LatLng;
 import org.maplibre.android.maps.MapLibreMap;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.OnMapReadyCallback;
@@ -10,12 +11,17 @@ import org.maplibre.android.maps.OnMapReadyCallback;
 public final class MapEvents extends HaskellListener
         implements OnMapReadyCallback,
                 MapView.OnDidFailLoadingMapListener,
-                MapView.OnDidFinishRenderingMapListener {
+                MapView.OnDidFinishRenderingMapListener,
+                MapLibreMap.OnCameraMoveListener,
+                MapLibreMap.OnCameraIdleListener,
+                MapLibreMap.OnMapClickListener {
     private static final int READY = 0;
     private static final int FAILED = 1;
     private static final int DRAWN = 2;
-
-    private MapLibreMap map;
+    private static final int MOVED = 3;
+    private static final int RESTS = 4;
+    /** Asked, not told. */
+    private static final int TOUCHED = 0;
 
     public MapEvents(Context from) {
         super(from);
@@ -23,7 +29,6 @@ public final class MapEvents extends HaskellListener
 
     @Override
     public void onMapReady(MapLibreMap map) {
-        this.map = map;
         tell(READY, map);
     }
 
@@ -34,6 +39,21 @@ public final class MapEvents extends HaskellListener
 
     @Override
     public void onDidFinishRenderingMap(boolean fully) {
-        if (fully) tell(DRAWN, map);
+        if (fully) tell(DRAWN, null);
+    }
+
+    @Override
+    public void onCameraMove() {
+        tell(MOVED, null);
+    }
+
+    @Override
+    public void onCameraIdle() {
+        tell(RESTS, null);
+    }
+
+    @Override
+    public boolean onMapClick(LatLng place) {
+        return ask(TOUCHED, place);
     }
 }
