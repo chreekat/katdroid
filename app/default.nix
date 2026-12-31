@@ -22,10 +22,12 @@
   haskell,
   # Of Hackage, given haskellPackages.
   packages ? (_: [ ]),
-  # See apk.nix.
+  # From here on, see apk.nix.
   appResources ? null,
   appAssets ? null,
   androidLibraries ? [ ],
+  versionCode ? 1,
+  versionName ? "1",
 }:
 let
   library =
@@ -132,14 +134,17 @@ rec {
     inherit name;
     source = source manifest;
     native = native (releaseLibrary [ "-i${haskell}" ]);
-    inherit appResources appAssets androidLibraries;
+    inherit appResources appAssets androidLibraries versionCode versionName;
   };
+
+  # Signs it with a key of the app's own: see apk.nix.
+  sign = release.withOwnKey;
 
   development = apk {
     name = "${name}-dev";
     source = source developmentManifest;
     native = native developmentLibrary;
-    inherit appResources appAssets androidLibraries;
+    inherit appResources appAssets androidLibraries versionCode versionName;
     linkFlags = [
       "--debug-mode"
       "--rename-manifest-package $(sed -n 's/.*package=\"\\([^\"]*\\)\".*/\\1/p' ${manifest}).dev"
@@ -161,7 +166,7 @@ rec {
     shell = apk {
       name = "${name}-shell";
       source = source manifest;
-      inherit appResources appAssets androidLibraries;
+      inherit appResources appAssets androidLibraries versionCode versionName;
       # The libraries beside libapp.so are the same in both builds.
       native = buildPackages.runCommand "${name}-shell-native" { } ''
         cp -rL --no-preserve=mode ${native developmentLibrary} $out
