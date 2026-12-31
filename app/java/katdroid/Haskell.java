@@ -121,7 +121,8 @@ public final class Haskell {
 
     /**
      * Asks Haskell to answer an event of the app's own, numbered from 0. The
-     * answer is no if the event finds nobody. For the main thread alone.
+     * answer is no if the event finds nobody. For the main thread alone. As
+     * with tell, what Haskell had asked for goes through a HaskellListener.
      */
     public static boolean ask(Context from, int number, Object argument) {
         return !starting && event(state, ASKED + 2 * number, from, argument) != 0;
