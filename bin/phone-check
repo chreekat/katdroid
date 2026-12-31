@@ -132,25 +132,61 @@ gps() {
     return $dark
 }
 
-# How evenly the app $1 drew what is Android's own, the symbols among it.
-frames() {
-    adb shell dumpsys gfxinfo "$1" | grep -E '^(Total frames|Janky frames:|[0-9]+th percentile)' | paste -sd ' '
+# How long the last frames of the map in the app $1 stayed on the screen,
+# of the 127 at the most that Android remembers.
+presented() {
+    local layer
+    layer=$(adb shell dumpsys SurfaceFlinger --list | grep -F "$1" | grep SurfaceView | grep BLAST | tail -1 | sed 's/^RequestedLayerState{//; s/ parentId=.*//')
+    adb shell "dumpsys SurfaceFlinger --latency '$layer'" | awk '
+        NF == 3 && $2 > 0 && $2 < 9e18 {
+            stayed = ($2 - before) / 1e6
+            # Longer ones are the map at rest.
+            if (before && stayed < 300) { count++; if (stayed > 25) late++; if (stayed > most) most = stayed }
+            before = $2
+        }
+        END { printf "the map on the screen: %d frames, %d of them for over 25 ms, at the most %.0f ms\n", count, late, most }'
+}
+
+# Once the map in the process $1 of the app $2 surely rests, says how it went
+# on the screen, and has `later` wait for lines after those there are.
+rested() {
+    sleep 1
+    lines=$(adb logcat -d --pid="$1" -s katdroid:I | wc -l)
+    presented "$2"
+}
+
+# The process $1 of the app $2 has the symbols on its map in each of the ways
+# in turn, and for each moves the map slowly by itself and fast by a swipe up
+# and one down. The last way, with a view and a layer at each place, is also
+# filmed, into $3: how far apart they are says how far the views lag.
+symbols() {
+    local way swipe x y film=/data/local/tmp/katdroid-map.mp4
+    read -r x y <<< "$(middle)"
+    lines=0
+    for way in views layers both; do
+        if [ $way = both ]; then adb shell screenrecord --time-limit 20 --bit-rate 20000000 $film & fi
+        if [ $way != views ]; then adb shell input tap "$x" "$y"; fi
+        echo "slowly:"
+        later "$1" "symbols as $way moved .*" 15 "$lines" || return
+        rested "$1" "$2"
+        for swipe in "1.4 0.7" "0.7 1.4"; do
+            echo "after a swipe:"
+            # shellcheck disable=SC2046
+            adb shell input swipe $(awk -v x="$x" -v y="$y" '{print x, y * $1, x, y * $2}' <<< "$swipe") 80
+            later "$1" "symbols as $way moved .*" 15 "$lines" || return
+            rested "$1" "$2"
+        done
+    done
+    wait $!
+    adb pull "$film" "$3" && adb shell rm "$film"
 }
 
 # MapLibre says so if it lacks something for the map, such as its letters.
-# Once it is drawn the camera moves for five seconds, and symbols with it. A
-# touch has an answer.
 map() {
     local errors pid
-    install map-app && check map-app katdroid.map 'map drawn, areas at its edge: [1-9]$' 30 || return
+    install map-app && check map-app katdroid.map 'map drawn, areas at its edge: [1-9][0-9]*$' 30 || return
     pid=$(adb shell pidof katdroid.map)
-    later "$pid" 'symbols moved .*' 15 0 || return
-    frames katdroid.map
-    adb exec-out screencap -p > "$screenshots/map-app-moved.png"
-    echo "screenshot: $screenshots/map-app-moved.png"
-    # shellcheck disable=SC2046
-    adb shell input tap $(middle)
-    later "$pid" 'touched at .*' 10 "$lines" || return
+    symbols "$pid" katdroid.map "$screenshots/map-app.mp4" || return
     errors=$(adb logcat -d --pid="$pid" | grep ' E Mbgl' || true)
     adb shell am force-stop katdroid.map
     [ -z "$errors" ] || { echo "$errors"; return 1; }
@@ -249,14 +285,11 @@ quick() {
 map_loop() {
     setsid nix run --accept-flake-config path:.#map-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
     pids+=("-$!")
-    logged 'map drawn, areas at its edge: [1-9]' 90 || { tail -30 "$work/output"; return 1; }
+    logged 'map drawn, areas at its edge: [1-9][0-9]*' 90 || { tail -30 "$work/output"; return 1; }
+    symbols "$(adb shell pidof katdroid.map.dev)" katdroid.map.dev "$screenshots/map-ghcid.mp4" || return
     for i in 1 2 3; do
-        logged "symbols moved .*" 15 || return
-        grep -oE 'symbols moved .*' "$work/log" | tail -1
-        frames katdroid.map.dev
-        : > "$work/log"
         edit "map drawn" "edit $i drawn"
-        logged "edit $i drawn, areas at its edge: [1-9]" 30 || { tail -30 "$work/output"; return 1; }
+        logged "edit $i drawn, areas at its edge: [1-9][0-9]*" 30 || { tail -30 "$work/output"; return 1; }
     done
     if grep 'failed: ' "$work/log"; then return 1; fi
 }
@@ -266,8 +299,7 @@ with_sources() {
     local failure=0 pids=() sources=$2
     work=$(mktemp -d)
     cp -r --no-preserve=mode "$sources" "$work/haskell"
-    # Appends, as the log may be emptied.
-    adb logcat -T 1 -s katdroid:I >> "$work/log" &
+    adb logcat -T 1 -s katdroid:I > "$work/log" &
     pids+=("$!")
     $1 || failure=1
     kill -- "${pids[@]}"
