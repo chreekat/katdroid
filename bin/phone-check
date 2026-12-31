@@ -266,7 +266,7 @@ loop() {
         failure=1
     fi
     # If GHC dies, the next save has another, and the app anew.
-    pkill -KILL -s "$session" -f -- --interactive
+    pkill -KILL -s "$session" -f -- --interactive || { echo "no GHC to kill"; return 1; }
     sleep 3
     edit "kept from before" "edit after GHC died"
     logged "edit after GHC died: [0-9]*" 60 || { tail -30 "$work/output"; return 1; }
