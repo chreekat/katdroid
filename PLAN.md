@@ -271,7 +271,7 @@ Demo: the GPS app goes on in the dark, and the map is there.
 How chartta gets its map is open. There are three ways:
 
 - MapLibre's library for Android, called from Haskell through JNI. It is
-  what `.#map-app` does. Nix builds the APK alone, 10 MB of it, and the
+  what `.#map-app` does. Nix builds the APK alone, 12 MB of it, and the
   versions of the 43 libraries it takes are in a file of ours. katdroid does
   not merge the libraries' manifests into the app's: it prints what they ask
   for, and the app's own manifest must say it. MapLibre's calls into the app
@@ -281,10 +281,37 @@ How chartta gets its map is open. There are three ways:
   Kotlin and Compose are there to be used. Fast feedback would need work, as
   the development build is made by Nix alone, and Gradle takes longer.
 - MapLibre's C API, `maplibre-native-ffi`, which the Flutter package that
-  chartta uses today is built on. Haskell calls it with no Java between. The
-  app would have to make the surface, run the loop that draws, and turn
-  touches into moves of the map itself. Its authors say that any release may
-  break it until version 1. Not tried here.
+  chartta uses today is built on, so it is the engine's interface that
+  chartta knows. Haskell calls it with no Java between, and the same code
+  could probably draw a map on a desktop, for tests. The app would have to
+  make the surface, run the loop that draws, and turn touches into moves of
+  the map itself. Its authors say that any release may break it until
+  version 1. Not tried here.
 
-The first is recommended, as it has been built and leaves gestures and
-drawing to MapLibre.
+In all three, MapLibre's native code is a binary that its authors built, not
+katdroid.
+
+What chartta asks of its map, and what is known of it:
+
+- Gestures of its own choosing: pan and pinch, rotation only at times, a tap,
+  and a drag that draws a box. MapLibre's Android library can turn each of
+  its gestures off, but the rules for when, and the box, are chartta's to
+  write in every one of the ways.
+- Maps in PMTiles archives in the phone's storage. The library opens one
+  there: `.#map-app` has its land from it.
+- Symbols that are not MapLibre's, some forty with twenty waypoints. They
+  can be layers of the map, which MapLibre moves, or views of Android's that
+  Haskell moves with the camera. `.#map-app` does the latter with forty. On
+  the Pixel 6a at 60 Hz that took Haskell 5 ms of a frame's 16.7 at the
+  median and 12 at the most when compiled, 6 to 10 and at most 14 when
+  interpreted, and a frame in a hundred or fewer was late. So the time goes
+  into calls to Java more than into Haskell, and JNI.hs looks up each method
+  by name at each call. A faster way of calling is untried.
+- Symbols that stay in place as the map moves. In one screen recording of
+  each, they were within 1 px of it for 95% of the frames when compiled, and
+  within 3.4 px, up to a frame ahead, when interpreted. The camera moved
+  slowly, 5 px a frame at the most. A fast swipe is untried; a frame ahead
+  would be some 50 px there. Layers of the map would not have this trouble.
+
+The first is recommended: it has been built, it keeps fast feedback, and
+MapLibre draws.
