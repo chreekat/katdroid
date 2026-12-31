@@ -42,7 +42,7 @@
       };
       apk =
         app:
-        pkgs.callPackage ./test/apk.nix (
+        pkgs.callPackage ./app/apk.nix (
           {
             androidJar = "${self.packages.${system}.android-jar}/android.jar";
             minApiLevel = "30";
