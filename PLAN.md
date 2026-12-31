@@ -244,25 +244,25 @@ activity is gone. So an app made with `app/` needs more than one activity's
 Haskell and a manifest.
 
 1. An app has resources, assets and Android libraries (.aar) of its own.
-   Done when `.#map-app`, which MapLibre draws a map for from the APK alone,
-   does so on the phone.
+   Done: `.#map-app`, which MapLibre draws a map for from the APK alone, did
+   so on the phone.
 2. The Haskell belongs to the app's process, not to an activity: a service
    reaches it with no activity there, and what the app keeps outlives both.
-   Done when the GPS app logs positions on the phone with its activity out
-   of sight and the screen off.
+   Done: the GPS app logged positions on the phone with its activity out of
+   sight and the screen off.
 3. New code from ghcid takes the place of the old without stopping the
    service. The old is told that its time is over, which is another event
    than an activity's end; the new is told which activities and services
    there are, and in what state. Java's calls to a listener that the old
-   code made do not reach the new. Done when the edits of milestone 6 run on
-   the phone with the service there.
+   code made do not reach the new. Done: the same service ran on through
+   the edits of milestone 6 on the phone.
 4. Android asks some things and waits for the answer, such as whether a
    touch was used, and wants its views used from its main thread alone.
-   Haskell answers, and hands work to that thread. Done when a touch on the
-   GPS app stops and starts its following of the phone.
-5. Another app on the phone cannot hand code to a development build. Done
-   when one tries and does not get through. Android's own rules may stop it
-   before the development build looks whose it is.
+   Haskell answers, and hands work to that thread. Done: a touch on the GPS
+   app stopped and started its following of the phone.
+5. Another app on the phone cannot hand code to a development build. Done:
+   one tried on the phone, and Android refused it. So the phone has not
+   shown the development build itself turning anyone away.
 
 Each is a part of `bin/phone-check`.
 
