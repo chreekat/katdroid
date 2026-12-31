@@ -9,6 +9,25 @@
   development,
   ghci,
 }:
+let
+  phone = callPackage ./start.nix { };
+  # GHCi for an app of its own, as an app serves one GHCi only: ghcid starts
+  # another when one has died or hangs.
+  session = buildPackages.writeShellScript "${name}-session" ''
+    set -euo pipefail
+    adb=${lib.getExe' buildPackages.android-tools "adb"}
+    name=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    ${phone.start} ${development} "$name"
+    # Until the app listens: adb takes a connection whether it does or not.
+    listens() { $adb shell cat /proc/net/unix | grep "@katdroid-$name-stderr" > /dev/null; }
+    for _ in $(seq 200); do listens && break; sleep 0.1; done
+    listens || { echo "the app does not listen" >&2; exit 1; }
+    $adb forward tcp:7010 "localabstract:katdroid-$name-ghci" > /dev/null
+    $adb forward tcp:7011 "localabstract:katdroid-$name-stdout" > /dev/null
+    $adb forward tcp:7012 "localabstract:katdroid-$name-stderr" > /dev/null
+    exec ${lib.getExe ghci} "$@"
+  '';
+in
 buildPackages.writeShellScriptBin "${name}-ghcid" ''
   set -euo pipefail
   adb=${lib.getExe' buildPackages.android-tools "adb"}
@@ -17,24 +36,14 @@ buildPackages.writeShellScriptBin "${name}-ghcid" ''
     shift
   fi
 
-  # ghcid does not show what GHCi's wrapper said last.
-  export KATDROID_GHCI_LOG=''${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/ghci.log
-  mkdir -p "$(dirname "$KATDROID_GHCI_LOG")"
-  : > "$KATDROID_GHCI_LOG"
-  trap 'cat "$KATDROID_GHCI_LOG"' EXIT
-
-  name=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
-  ${callPackage ./start.nix { }} ${development} "$name"
-  # Until the app listens: adb takes a connection whether it does or not.
-  listens() { $adb shell cat /proc/net/unix | grep "@katdroid-$name-stderr" > /dev/null; }
-  for _ in $(seq 200); do listens && break; sleep 0.1; done
-  listens || { echo "the app does not listen" >&2; exit 1; }
+  ${phone.install} ${development}
+  # ghcid does not show what GHCi's wrapper says when it stops GHC.
+  KATDROID_GHCI_LOG=$(mktemp)
+  export KATDROID_GHCI_LOG
+  tail -n 0 -f "$KATDROID_GHCI_LOG" >&2 & log=$!
   trap 'for port in 7010 7011 7012; do $adb forward --remove tcp:$port; done 2> /dev/null
-    cat "$KATDROID_GHCI_LOG"' EXIT
-  $adb forward tcp:7010 "localabstract:katdroid-$name-ghci" > /dev/null
-  $adb forward tcp:7011 "localabstract:katdroid-$name-stdout" > /dev/null
-  $adb forward tcp:7012 "localabstract:katdroid-$name-stderr" > /dev/null
-
-  ${lib.getExe buildPackages.haskellPackages.ghcid} \
-    -c "$(printf '%q ' ${lib.getExe ghci} "$@")" --test Reload.reload
+    kill $log
+    rm "$KATDROID_GHCI_LOG"' EXIT
+  ${lib.getExe (buildPackages.callPackage ./ghcid-fork.nix { })} \
+    -c "$(printf '%q ' ${session} "$@")" --test Reload.reload
 ''

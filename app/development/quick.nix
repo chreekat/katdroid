@@ -11,6 +11,9 @@
   # What haskell-library.nix gives as `compile`.
   compile,
 }:
+let
+  phone = callPackage ./start.nix { };
+in
 buildPackages.writeShellScriptBin "${name}-quick" ''
   set -euo pipefail
   haskell=$(realpath "''${1:-.}")
@@ -24,5 +27,6 @@ buildPackages.writeShellScriptBin "${name}-quick" ''
   cp --no-preserve=mode ${shell} app.apk
   ${lib.getExe buildPackages.zip} -q app.apk lib/arm64-v8a/libapp.so
   ${shell.sign} app.apk
-  ${callPackage ./start.nix { }} app.apk
+  ${phone.install} app.apk
+  ${phone.start} app.apk
 ''
