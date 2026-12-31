@@ -16,6 +16,7 @@ nix build .#haskell-library  # a Haskell shared library built with it
 nix build .#android-jar      # the API's classes and the platform's resources
 nix build .#android-sdk      # the directory for ANDROID_HOME
 nix build .#gps-app          # an APK written in Haskell, with SQLite and JNI
+nix build .#map-app          # another, with MapLibre's map
 nix build .#test-app         # an APK that calls the Haskell library
 nix build .#gradle-app       # another, with Kotlin and Compose, by Gradle
 ```
