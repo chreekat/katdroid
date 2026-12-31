@@ -131,7 +131,8 @@ runCommand "${name}.apk"
     for path in sys.argv[1:]:
         jar = zipfile.ZipFile(path)
         for name in jar.namelist():
-            if name.endswith(("/", ".class", ".kotlin_metadata")):
+            # The last is what Kotlin's compiler reads.
+            if name.endswith(("/", ".class", ".kotlin_metadata")) or "Main/default/" in name:
                 continue
             content = jar.read(name)
             if name.startswith("META-INF/services/"):
