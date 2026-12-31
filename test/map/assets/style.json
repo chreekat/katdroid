@@ -2,36 +2,19 @@
   "version": 8,
   "glyphs": "asset://glyphs/{fontstack}/{range}.pbf",
   "sources": {
-    "places": {
-      "type": "geojson",
-      "data": {
-        "type": "FeatureCollection",
-        "features": [
-          {
-            "type": "Feature",
-            "properties": { "name": "katdroid" },
-            "geometry": { "type": "Point", "coordinates": [24.94, 60.17] }
-          }
-        ]
-      }
-    },
-    "land": { "type": "vector", "url": "pmtiles://file://LAND" }
+    "map": { "type": "vector", "url": "pmtiles://file://ARCHIVE" },
+    "symbols": { "type": "geojson", "data": { "type": "FeatureCollection", "features": ["SYMBOLS"] } }
   },
   "layers": [
-    { "id": "sea", "type": "background", "paint": { "background-color": "#9ecae1" } },
-    {
-      "id": "land",
-      "type": "fill",
-      "source": "land",
-      "source-layer": "land",
-      "paint": { "fill-color": "#e5f5e0" }
-    },
-    {
-      "id": "names",
-      "type": "symbol",
-      "source": "places",
-      "layout": { "text-field": "{name}", "text-font": ["NotoSansRegular"], "text-size": 32 },
-      "paint": { "text-color": "#00441b" }
-    }
+    {"id": "nothing", "type": "background", "paint": {"background-color": "#000000"}},
+    {"id": "earth", "type": "fill", "source": "map", "source-layer": "earth", "filter": ["in", ["get", "kind"], ["literal", ["earth"]]], "paint": {"fill-color": "#f4f1e8"}},
+    {"id": "grass", "type": "fill", "source": "map", "source-layer": "landcover", "filter": ["in", ["get", "kind"], ["literal", ["grassland", "farmland"]]], "paint": {"fill-color": "#e2ecc8"}},
+    {"id": "scrub", "type": "fill", "source": "map", "source-layer": "landcover", "filter": ["in", ["get", "kind"], ["literal", ["scrub", "barren"]]], "paint": {"fill-color": "#d3dfb3"}},
+    {"id": "forest", "type": "fill", "source": "map", "source-layer": "landcover", "filter": ["in", ["get", "kind"], ["literal", ["forest"]]], "paint": {"fill-color": "#bcd5a0"}},
+    {"id": "ice", "type": "fill", "source": "map", "source-layer": "landcover", "filter": ["in", ["get", "kind"], ["literal", ["glacier"]]], "paint": {"fill-color": "#ffffff"}},
+    {"id": "water", "type": "fill", "source": "map", "source-layer": "water", "filter": ["==", ["geometry-type"], "Polygon"], "paint": {"fill-color": "#a9cde3"}},
+    {"id": "borders", "type": "line", "source": "map", "source-layer": "boundaries", "paint": {"line-color": "#7b4fa0", "line-width": 1.5}},
+    {"id": "places", "type": "symbol", "source": "map", "source-layer": "places", "layout": {"text-field": ["coalesce", ["get", "name:en"], ""], "text-font": ["NotoSansRegular"], "text-size": 14}, "paint": {"text-color": "#222222", "text-halo-color": "#ffffff", "text-halo-width": 1.5}},
+    {"id": "symbols", "type": "symbol", "source": "symbols", "layout": {"visibility": "none", "text-field": ["get", "text"], "text-font": ["NotoSansRegular"], "text-size": 14, "text-rotate": ["get", "turn"], "text-anchor": ["get", "anchor"], "text-allow-overlap": true, "text-ignore-placement": true}, "paint": {"text-color": "#c00000"}}
   ]
 }

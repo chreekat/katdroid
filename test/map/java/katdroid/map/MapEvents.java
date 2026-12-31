@@ -12,6 +12,7 @@ public final class MapEvents extends HaskellListener
         implements OnMapReadyCallback,
                 MapView.OnDidFailLoadingMapListener,
                 MapView.OnDidFinishRenderingMapListener,
+                MapView.OnDidFinishRenderingFrameListener,
                 MapLibreMap.OnCameraMoveListener,
                 MapLibreMap.OnCameraIdleListener,
                 MapLibreMap.OnMapClickListener {
@@ -20,6 +21,7 @@ public final class MapEvents extends HaskellListener
     private static final int DRAWN = 2;
     private static final int MOVED = 3;
     private static final int RESTS = 4;
+    private static final int FRAME = 5;
     /** Asked, not told. */
     private static final int TOUCHED = 0;
 
@@ -40,6 +42,11 @@ public final class MapEvents extends HaskellListener
     @Override
     public void onDidFinishRenderingMap(boolean fully) {
         if (fully) tell(DRAWN, null);
+    }
+
+    @Override
+    public void onDidFinishRenderingFrame(boolean fully, double encoding, double rendering) {
+        tell(FRAME, new double[] {encoding, rendering});
     }
 
     @Override

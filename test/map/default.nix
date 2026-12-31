@@ -4,7 +4,6 @@
   lib,
   fetchurl,
   runCommand,
-  tippecanoe,
   spdx-license-list-data,
   haskellApp,
 }:
@@ -20,23 +19,33 @@ let
       from = "maplibre/maplibre-native/android-v13.9.0/vendor/icu/LICENSE";
       hash = "sha256-TqwZRT3fNWR42zvmsQGm2HLQBGzcgiLfH/XJl91Ln74=";
     };
+    "jni.hpp" = {
+      from = "mapbox/jni.hpp/57ca9ed4bbeb22ed8d20a55063dcaa217ba47f42/LICENSE.txt";
+      hash = "sha256-ZA9itLbpQGRbltEkFubbhO0ZHrz9EMOgzMmhM48iJyY=";
+    };
     "HarfBuzz" = {
-      from = "harfbuzz/harfbuzz/10.1.0/COPYING";
+      from = "harfbuzz/harfbuzz/c1eb66d4159fec311334aee5c0a59384491d3989/COPYING";
       hash = "sha256-uo+BDyRVwvCOLVa7SbcvN/z2jx9PreOJd8/XNyBQrWQ=";
     };
     "PMTiles" = {
-      from = "protomaps/PMTiles/fb83b768c4f5e42c1c4f083cbee7157a8ad4918a/LICENSE";
+      from = "protomaps/PMTiles/e232df55745642b39f0cc1edfc85df2633bce29c/LICENSE";
       hash = "sha256-A3HDjzOINff8E+1xF289khROIsi3NqMcztV62762R7M=";
     };
     "unordered_dense" = {
-      from = "martinus/unordered_dense/v4.5.0/LICENSE";
+      from = "martinus/unordered_dense/729896c7ba8bbd9da5573679270133086d05b5dd/LICENSE";
       hash = "sha256-T1pic0iZ7AuoXT6CZKftH8tLy48LQ1nAr9YntjFK5Zk=";
     };
     "MapLibre-Tile" = {
-      from = "maplibre/maplibre-tile-spec/ff9c5666bebf007d2c379b0f60afa585adaa88fe/LICENSE-MIT";
+      from = "maplibre/maplibre-tile-spec/751ebb1837e4fd03c9074b91fce24727013c1868/LICENSE-MIT";
       hash = "sha256-vT6msxBlWarfAbDLDhijQV9rRoi6yYc8MEL73uIGmlQ=";
     };
   };
+  chartta =
+    name: hash:
+    fetchurl {
+      url = "https://raw.githubusercontent.com/chreekat/chartta/0ba68adcc25928ec1b3996dded039fa71e3e5df8/app/test/map/${name}";
+      inherit hash;
+    };
 in
 haskellApp {
   name = "katdroid-map";
@@ -44,12 +53,15 @@ haskellApp {
   java = ./java;
   haskell = ./haskell;
   appResources = ./resources;
-  appAssets = runCommand "assets" { nativeBuildInputs = [ tippecanoe ]; } ''
+  appAssets = runCommand "assets" { } ''
     cp -r --no-preserve=mode ${./assets} $out
     mkdir -p $out/licenses/maplibre
     ${lib.concatStrings (lib.mapAttrsToList (name: file: "cp ${file} $out/licenses/maplibre/${name}\n") licenses)}
-    # As chartta's maps are: vector tiles in one archive.
-    tippecanoe --quiet -o $out/land.pmtiles -Z0 -z9 -l land ${./land.json}
+    # A chartta map in small: the world at zooms 0 and 1.
+    cp ${chartta "osm.pmtiles" "sha256-DyKzbNld8x06sve07Ucxntn0zpLTYhY+/zG99TQkZ8o="} $out/osm.pmtiles
+    # Which says whose data it is.
+    cp ${chartta "README.md" "sha256-CQdtjSd9Ey2fIuermv9n9BSSb9ZQYnI51nvkB8bVOaE="} $out/licenses/osm.pmtiles.md
+    cp ${spdx-license-list-data.text}/text/ODbL-1.0.txt $out/licenses
     # Of AndroidX, Kotlin's libraries, OkHttp, Okio, Gson and Timber.
     cp ${spdx-license-list-data.text}/text/Apache-2.0.txt $out/licenses
   '';
