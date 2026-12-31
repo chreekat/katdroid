@@ -35,9 +35,14 @@ hands it until ghcid has connected, and after that only what ghcid does.
 [app/default.nix](app/default.nix), and [test/gps](test/gps) for an example.
 
 Its `release` is signed with a test key that anyone has. Before you give the
-app to someone, sign it with a key of your own, kept outside the Nix store,
-with `sign` of the same app as a package of your flake:
+app to someone, sign it with a key of your own, with `sign` of the same app
+as a package of your flake:
 
 ```sh
 nix run .#sign -- --ks ~/my-app.jks --out my-app.apk
 ```
+
+Keep the key outside the flake's directory, which Nix can copy whole into its
+store for all on the machine to read. `sign` asks for the password: given as
+`--ks-pass pass:...` it would show in the list of processes and stay in the
+shell's history.
