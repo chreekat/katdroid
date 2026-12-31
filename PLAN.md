@@ -299,8 +299,7 @@ What chartta asks of its map, and what is known of it:
   write in every one of the ways.
 - Maps in PMTiles archives in the phone's storage. The library opens one
   there: `.#map-app` draws chartta's small OpenStreetMap archive, the world
-  at zooms 0 and 1. A map with a walker's detail is untried, and so are
-  chartta's raster maps.
+  at zooms 0 and 1.
 - Symbols that are not MapLibre's, about sixty for a route of twenty
   waypoints: a symbol and a label each, a chevron on each leg, and the
   phone's own position. They can be layers of the map, which MapLibre draws,
@@ -330,10 +329,31 @@ build are too few to say how often it happens, and the first frames of each
 swipe could not be measured.
 
 MapLibre took 12 to 16 ms for a frame at the median, whichever kind there
-was. One frame of all took more than 25 ms to be replaced on the screen.
+was, close to the 16.7 that a frame has, and a walker's map has far more to
+draw than this one. Of the frames looked at, one took more than 25 ms to be
+replaced on the screen. Those were the last 127 of each move, some 2 s of
+the slow ones' 5, and a gap of 300 ms or more was taken for the map at rest,
+so a real freeze would not have been counted.
 
-So a symbol that must stay in its place on the map is to be a layer of it,
-whichever way chartta gets the map. Views suit what may float.
+So with MapLibre's Android library, a symbol that must stay in its place on
+the map is to be a layer of it. Views suit what may float. With the C API
+the app draws the map itself, and might keep views in step with it; that is
+untried.
+
+The layers' symbols were plain text. Untried are chartta's own shapes, its
+labels in inverse video, and what it costs to change them, such as the
+phone's position each second.
 
 The first way is recommended: it has been built, it keeps fast feedback, and
 MapLibre draws the map and the symbols on it.
+
+For chartta's plan, none of it built here yet:
+
+- The first thing to try on the phone is a detailed area of chartta's
+  OpenStreetMap, and a raster map, with chartta's symbols as layers. Whether
+  MapLibre draws those fast enough is the main thing not known.
+- Every APK is signed with the test key in this repository, and says that it
+  is version 1. Before anyone else is given chartta, `haskellApp` must take
+  its key and its version.
+- Threads that Haskell starts must end before ghcid's new code takes over,
+  and what is to outlast that must be saved, as in SQLite.
