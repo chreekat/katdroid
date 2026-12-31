@@ -16,7 +16,7 @@ buildPackages.runCommand "feedback-loop"
   {
     nativeBuildInputs = [
       buildPackages.aapt
-      buildPackages.haskellPackages.ghcid
+      (buildPackages.callPackage ../../app/development/ghcid-fork.nix { })
       buildPackages.procps
       buildPackages.socat
       buildPackages.util-linux
@@ -60,18 +60,31 @@ buildPackages.runCommand "feedback-loop"
           ABSTRACT-CONNECT:katdroid-check-''${name#*:} &
         forwards+=($!)
       done
+      echo $process ''${forwards[@]} > started
       for _ in $(seq 100); do [ $(grep -c ' 0A ' /proc/net/tcp) = 3 ] && return; sleep 0.1; done
       fail "socat does not listen"
     }
-    stop() { kill $process ''${forwards[@]} 2> /dev/null || true; }
+    stop() {
+      [ -e started ] || return 0
+      kill $(cat started) 2> /dev/null || true
+      for _ in $(seq 100); do cat /proc/net/tcp | grep -q ' 0A ' || return 0; sleep 0.1; done
+    }
+    # As the app's own ghcid has it: a new app for each GHCi.
+    session() {
+      cd ..
+      stop
+      start
+      cd modules
+      exec ${lib.getExe app.ghci}
+    }
+    export -f fail listening start stop session
     # Of the session that this check started last.
     ghci_runs() { pgrep -s $session -f -- --interactive > /dev/null; }
 
-    start
     cp --no-preserve=mode ${./App.hs} modules/App.hs
     cd modules
     # Runs on for a while after the app has the new code.
-    setsid ghcid -c ${lib.getExe app.ghci} \
+    setsid ghcid -c 'bash -c session' \
       --test 'Reload.reload >> Control.Concurrent.threadDelay 2000000' > ../ghcid.log 2>&1 &
     session=$!
     cd ..
@@ -80,6 +93,12 @@ buildPackages.runCommand "feedback-loop"
     # While that code runs, so that ghcid interrupts it.
     sed -i 's/"version 1/"version 2/' modules/App.hs
     await "version 2: 3.75" answers
+    # Nor is that the end if GHC dies: the next save starts it anew.
+    pkill -KILL -s $session -f -- --interactive
+    for _ in $(seq 100); do ghci_runs || break; sleep 0.1; done
+    sleep 2
+    sed -i 's/"version 2/"version 3/' modules/App.hs
+    await "version 3: 3.75" answers
 
     # GHCi is not left behind.
     kill -KILL $session
