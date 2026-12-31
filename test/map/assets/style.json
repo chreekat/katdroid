@@ -1,0 +1,45 @@
+{
+  "version": 8,
+  "glyphs": "asset://glyphs/{fontstack}/{range}.pbf",
+  "sources": {
+    "places": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "properties": { "name": "katdroid" },
+            "geometry": { "type": "Point", "coordinates": [24.94, 60.17] }
+          },
+          {
+            "type": "Feature",
+            "properties": {},
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [[[24.6, 60.05], [25.3, 60.05], [25.3, 60.29], [24.6, 60.29], [24.6, 60.05]]]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    { "id": "sea", "type": "background", "paint": { "background-color": "#9ecae1" } },
+    {
+      "id": "land",
+      "type": "fill",
+      "source": "places",
+      "filter": ["==", "$type", "Polygon"],
+      "paint": { "fill-color": "#e5f5e0" }
+    },
+    {
+      "id": "names",
+      "type": "symbol",
+      "source": "places",
+      "filter": ["==", "$type", "Point"],
+      "layout": { "text-field": "{name}", "text-font": ["NotoSansRegular"], "text-size": 32 },
+      "paint": { "text-color": "#00441b" }
+    }
+  ]
+}

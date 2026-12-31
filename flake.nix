@@ -52,6 +52,7 @@
         );
       haskellApp = app: cross.callPackage ./app ({ inherit apk; } // app);
       gps = import ./test/gps { inherit haskellApp; };
+      map = pkgs.callPackage ./test/map { inherit haskellApp; };
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
@@ -101,6 +102,9 @@
         # Compiles it as for a release, but only the modules that changed:
         # `nix run .#gps-quick test/gps/haskell`.
         gps-quick = gps.quick;
+        # An app with resources, assets and an Android library: MapLibre.
+        map-app = map.release;
+        map-ghcid = map.ghcid;
       };
 
       checks.${system} = {
