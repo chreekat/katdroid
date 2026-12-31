@@ -241,10 +241,11 @@ services() {
 # connected the app takes no more connections. The service runs on meanwhile.
 # KATDROID_EDITS says how many edits, to see what a long session does.
 loop() {
-    local open uid service failure=0
+    local open uid service session failure=0
     # Of its own group, so that ghcid can be stopped with all it started.
     setsid nix run --accept-flake-config path:.#gps-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
-    pids+=("-$!")
+    session=$!
+    pids+=("-$session")
     logged 'kept from before: [0-9]*' 90 || { tail -30 "$work/output"; return 1; }
     uid=$(adb shell pm list packages -U katdroid.gps.dev | sed -n 's/.*uid://p')
     open=$(adb shell cat /proc/net/unix | grep ' 00010000 .*@katdroid-' || true
@@ -264,6 +265,11 @@ loop() {
         echo "the service was \"$service\", and is \"$(services)\""
         failure=1
     fi
+    # If GHC dies, the next save has another, and the app anew.
+    pkill -KILL -s "$session" -f -- --interactive
+    sleep 3
+    edit "kept from before" "edit after GHC died"
+    logged "edit after GHC died: [0-9]*" 60 || { tail -30 "$work/output"; return 1; }
     return $failure
 }
 
