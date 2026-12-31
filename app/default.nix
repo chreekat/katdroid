@@ -23,7 +23,10 @@
   # Of Hackage, given haskellPackages.
   packages ? (_: [ ]),
   # For GHC, whichever way it gets the app's Haskell: language extensions, and
-  # what else the sources take for granted.
+  # what else the sources take for granted. katdroid's own modules get them
+  # too, and don't compile with some, such as Haskell2010, Safe,
+  # NoImplicitPrelude, RebindableSyntax or -Wall -Werror: those go in a
+  # module's LANGUAGE and OPTIONS_GHC.
   ghcFlags ? [ ],
   # From here on, see apk.nix.
   appResources ? null,
@@ -79,7 +82,7 @@ let
         ./jni.c
       ];
       inherit packages;
-      flags = flags ++ ghcFlags ++ [
+      flags = flags ++ map lib.escapeShellArg ghcFlags ++ [
         "-i${./haskell}"
         "-optc-I${header}"
       ];
