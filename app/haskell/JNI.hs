@@ -19,6 +19,8 @@ module JNI (
     string,
     text,
     array,
+    doubles,
+    fromDoubles,
     none,
     instanceOf,
     same,
@@ -36,7 +38,20 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf16LE, encodeUtf16LE)
 import Data.Word (Word16, Word8)
-import Foreign (Ptr, alloca, allocaBytes, castPtr, free, nullPtr, peek, plusPtr, poke)
+import Foreign (
+    Ptr,
+    alloca,
+    allocaArray,
+    allocaBytes,
+    castPtr,
+    free,
+    nullPtr,
+    peek,
+    peekArray,
+    plusPtr,
+    poke,
+    withArrayLen,
+ )
 import Foreign.C (CInt (..), CString, peekCString, withCString)
 
 -- | The Java thread that a native method was called on. Good on that thread
@@ -108,6 +123,15 @@ foreign import ccall "katdroid_new_array"
 
 foreign import ccall "katdroid_set_element"
     c_set_element :: Env -> Object -> Int32 -> Object -> IO ()
+
+foreign import ccall "katdroid_new_doubles"
+    c_new_doubles :: Env -> Ptr Double -> Int32 -> IO Object
+
+foreign import ccall "katdroid_array_length"
+    c_array_length :: Env -> Object -> IO Int32
+
+foreign import ccall "katdroid_get_doubles"
+    c_get_doubles :: Env -> Object -> Int32 -> Ptr Double -> IO ()
 
 -- | Java's null.
 none :: Object
@@ -211,6 +235,19 @@ text env object@(Object pointer)
         size <- c_string_length env object
         decodeUtf16LE
             <$> ByteString.create (2 * fromIntegral size) (c_get_string env object size . castPtr)
+
+-- | A Java @double[]@.
+doubles :: Env -> [Double] -> IO Object
+doubles env numbers = withArrayLen numbers (\size at -> c_new_doubles env at (fromIntegral size))
+
+fromDoubles :: Env -> Object -> IO [Double]
+fromDoubles env object@(Object pointer)
+    | pointer == nullPtr = throwIO (JavaException "null for an array")
+    | otherwise = do
+        size <- c_array_length env object
+        allocaArray (fromIntegral size) $ \at -> do
+            c_get_doubles env object size at
+            peekArray (fromIntegral size) at
 
 -- | An array of objects of the class.
 array :: Env -> String -> [Object] -> IO Object
