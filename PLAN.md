@@ -229,7 +229,12 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
    sooner than Nix can build one: `.#gps-quick` keeps what GHC made. Done:
    `bin/phone-check` edits the GPS app, and on the Pixel 6a the edit ran 6 s
    later.
-6. The GPS app runs its edits on the phone, by `.#gps-ghcid`. Done:
+6. The loop goes on if GHC dies. ghcid is chreekat's fork, which starts GHCi
+   anew at the next save, and an app serves one GHCi, so the app is started
+   anew with it. Done in the emulator: the check `feedback-loop` kills GHC
+   and saves an edit. `bin/phone-check` does the same on the phone, which is
+   yet to be run.
+7. The GPS app runs its edits on the phone, by `.#gps-ghcid`. Done:
    `bin/phone-check` saw a hundred in a row run there, each within a second
    of its save. The first start takes about 25 s.
 
