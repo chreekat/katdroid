@@ -162,6 +162,7 @@
             ''
               keytool -genkeypair -keystore key -storepass secret -keyalg RSA -dname CN=own
               ${pkgs.lib.getExe app.withOwnKey} --ks key --ks-pass pass:secret --out app.apk
+              if ${pkgs.lib.getExe app.withOwnKey} --ks key --ks-pass pass:secret; then exit 1; fi
               aapt2 dump badging app.apk | grep "versionCode='7' versionName='1.2 beta'"
               apksigner verify --print-certs app.apk > signers
               grep "certificate DN: CN=own$" signers

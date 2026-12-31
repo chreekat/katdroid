@@ -49,6 +49,14 @@ let
   # `--ks KEYSTORE --out APP.apk`. The key stays out of the Nix store, which
   # all on the machine can read.
   withOwnKey = writeShellScriptBin "${name}-sign" ''
+    # Else it would sign the one in the store in place.
+    case " $* " in
+      *" --out "*) ;;
+      *)
+        echo "say where the signed app goes: --out APP.apk" >&2
+        exit 1
+        ;;
+    esac
     exec ${lib.getExe apksigner} sign "$@" ${app}
   '';
   app = runCommand "${name}.apk"
@@ -110,6 +118,11 @@ let
         overlays+=(-R "$zip")
       done
 
+      # aapt2 would take it, and not the one given here.
+      if grep -E 'android:version(Code|Name)' ${source}/AndroidManifest.xml; then
+        echo "the version is for versionCode and versionName to say, not for the manifest"
+        exit 1
+      fi
       aapt2 link -o app.apk --manifest ${source}/AndroidManifest.xml -I ${androidJar} \
         --min-sdk-version ${minApiLevel} --target-sdk-version ${targetApiLevel} \
         --version-code ${toString versionCode} --version-name ${lib.escapeShellArg versionName}${lib.concatMapStrings (flag: " ${flag}") linkFlags} \
