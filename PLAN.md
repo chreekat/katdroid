@@ -298,20 +298,42 @@ What chartta asks of its map, and what is known of it:
   its gestures off, but the rules for when, and the box, are chartta's to
   write in every one of the ways.
 - Maps in PMTiles archives in the phone's storage. The library opens one
-  there: `.#map-app` has its land from it.
-- Symbols that are not MapLibre's, some forty with twenty waypoints. They
-  can be layers of the map, which MapLibre moves, or views of Android's that
-  Haskell moves with the camera. `.#map-app` does the latter with forty. On
-  the Pixel 6a at 60 Hz that took Haskell 5 ms of a frame's 16.7 at the
-  median and 12 at the most when compiled, 6 to 10 and at most 14 when
-  interpreted, and a frame in a hundred or fewer was late. So the time goes
-  into calls to Java more than into Haskell, and JNI.hs looks up each method
-  by name at each call. A faster way of calling is untried.
-- Symbols that stay in place as the map moves. In one screen recording of
-  each, they were within 1 px of it for 95% of the frames when compiled, and
-  within 3.4 px, up to a frame ahead, when interpreted. The camera moved
-  slowly, 5 px a frame at the most. A fast swipe is untried; a frame ahead
-  would be some 50 px there. Layers of the map would not have this trouble.
+  there: `.#map-app` draws chartta's small OpenStreetMap archive, the world
+  at zooms 0 and 1. A map with a walker's detail is untried, and so are
+  chartta's raster maps.
+- Symbols that are not MapLibre's, about sixty for a route of twenty
+  waypoints: a symbol and a label each, a chevron on each leg, and the
+  phone's own position. They can be layers of the map, which MapLibre draws,
+  or views of Android's over it that Haskell moves with the camera.
+  `.#map-app` does both, and `bin/phone-check` moves its map slowly and by
+  fast swipes.
 
-The first is recommended: it has been built, it keeps fast feedback, and
-MapLibre draws.
+On the Pixel 6a at 60 Hz, where a frame has 16.7 ms, the sixty took this of
+Haskell's time for each move of the map:
+
+|                    | median, ms | most, ms |
+|--------------------|------------|----------|
+| views, compiled    | 3 to 7     | 13       |
+| views, interpreted | 5 to 8     | 15       |
+| layers, either     | under 0.1  | 0.1      |
+
+Compiled code is little faster, so most of the time is probably in the calls
+to Java, for which JNI.hs looks up each method by name; the two were not
+timed apart.
+
+Views also come apart from the map. A film of both kinds on top of each
+other had them within 1 px in a slow move and in one of two swipes. In the
+other swipe the views ran ahead of the map for 0.3 to 0.4 s, by up to 214 px
+compiled and 271 px interpreted. So it is not for want of speed; it may be
+that the map reaches the screen a frame after the views. Two swipes of each
+build are too few to say how often it happens, and the first frames of each
+swipe could not be measured.
+
+MapLibre took 12 to 16 ms for a frame at the median, whichever kind there
+was. One frame of all took more than 25 ms to be replaced on the screen.
+
+So a symbol that must stay in its place on the map is to be a layer of it,
+whichever way chartta gets the map. Views suit what may float.
+
+The first way is recommended: it has been built, it keeps fast feedback, and
+MapLibre draws the map and the symbols on it.
