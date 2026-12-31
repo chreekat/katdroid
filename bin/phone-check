@@ -5,17 +5,21 @@
 # each, whose path it prints, for checking the screen by eye. One app's
 # failure does not keep the next from its turn. Then edits the GPS app's
 # Haskell, in a copy, and waits for the app on the phone to run the edits.
+# Turns the phone's screen off and on.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid
 mkdir -p "$screenshots"
 
-# The app that flake output $1 builds, with the permissions it asks for.
+# Installs the app that flake output $1 builds, with the permissions it asks
+# for. The phone may ask its user about an app first, and adb waits for that.
 install() {
     local apk
     apk=$(nix build --accept-flake-config --no-link --print-out-paths "path:.#$1") || return
-    adb install -r -g "$apk"
+    timeout 120 adb install -r -g "$apk" && return
+    echo "not installed, or not within two minutes: does the phone show a question?"
+    return 1
 }
 
 # Starts the app of flake output $1, whose package is $2, and waits up to $4
@@ -71,11 +75,29 @@ answers() {
     install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10
 }
 
-# Then once more, for what the first run kept: at least as many positions as it
-# had when its answer was read. The wait is for the first position, which any
-# of the phone's ways to know it may give.
+# Waits up to $3 seconds for a line in the log of the process $1 that matches
+# $2, later than the first $4 lines, and leaves the number of lines in $lines.
+lines=0
+later() {
+    local end=$((SECONDS + $3)) all
+    while [ $SECONDS -lt $end ]; do
+        all=$(adb logcat -d --pid="$1" -s katdroid:I)
+        if grep -m1 -E "$2" <<< "$(tail -n +$(($4 + 1)) <<< "$all")"; then
+            lines=$(wc -l <<< "$all")
+            return
+        fi
+        sleep 0.5
+    done
+    echo "not in the log within $3 s: $2"
+    return 1
+}
+
+# The first run has a position, whichever of the phone's ways to know gives
+# it. The second has at least as many as the first had kept, and goes on
+# following the phone while its activity is gone from a dark screen. A touch
+# ends that, and another begins it again.
 gps() {
-    local kept
+    local kept pid middle dark=0
     install gps-app || return
     check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 || return
     kept=${answer##* }
@@ -84,6 +106,58 @@ gps() {
         echo "the first run kept $kept"
         return 1
     fi
+
+    pid=$(adb shell pidof katdroid.gps)
+    middle=$(adb shell wm size | sed -n '$s/.* \([0-9]*\)x\([0-9]*\)/\1 \2/p' | awk '{print $1 / 2, $2 / 2}')
+    # shellcheck disable=SC2086
+    adb shell input tap $middle
+    later "$pid" 'no longer tracking$' 10 0 || return
+    # shellcheck disable=SC2086
+    adb shell input tap $middle
+    later "$pid" 'tracking$' 10 "$lines" || return
+
+    adb shell input keyevent HOME
+    later "$pid" 'not in sight$' 10 "$lines" || return
+    adb shell input keyevent SLEEP
+    # The second counts only what came in the dark.
+    later "$pid" 'positions in 10 s' 20 "$lines" &&
+        adb shell dumpsys power | grep -E 'mWakefulness=(Asleep|Dozing)' &&
+        later "$pid" 'positions in 10 s: [1-9]' 30 "$lines" || dark=1
+    adb shell input keyevent WAKEUP
+    adb shell am force-stop katdroid.gps
+    return $dark
+}
+
+# MapLibre says so if it lacks something for the map, such as its letters.
+map() {
+    local errors
+    install map-app && check map-app katdroid.map 'map drawn, areas at its edge: [1-9]$' 30 || return
+    errors=$(adb logcat -d --pid="$(adb shell pidof katdroid.map)" | grep ' E Mbgl' || true)
+    adb shell am force-stop katdroid.map
+    [ -z "$errors" ] || { echo "$errors"; return 1; }
+}
+
+# While a development build waits for GHCi, another app, test-app, does not
+# get through to it. The build itself does in the same way, so it is not for
+# want of a way. That adb gets through is for `loop` to see.
+others() {
+    local name=katdroid-phone-check-ghci connect=/data/local/tmp/katdroid-connect app other own
+    install gps-app-dev || return
+    adb shell am start -S -W -n katdroid.gps.dev/katdroid.gps.MainActivity --es katdroid phone-check || return
+    adb push "$(nix build --accept-flake-config --no-link --print-out-paths path:.#connect)/bin/connect" $connect || return
+    for app in katdroid.answer katdroid.gps.dev; do
+        adb shell "run-as $app sh -c 'cat > connect && chmod 700 connect' < $connect" || return
+    done
+    for _ in $(seq 50); do
+        adb shell cat /proc/net/unix | grep "@$name" > /dev/null && break
+        sleep 0.1
+    done
+    other=$(adb shell run-as katdroid.answer ./connect $name)
+    own=$(adb shell run-as katdroid.gps.dev ./connect $name)
+    adb shell "rm $connect; run-as katdroid.answer rm connect"
+    echo "another app: $other; the development build itself: $own"
+    # Android may refuse before the development build is asked.
+    [[ $other = "turned away" || $other = "Permission denied" ]] && [ "$own" = "let in" ]
 }
 
 # Waits up to $2 seconds for the line $1 in the log since `loop` or `quick`
@@ -103,11 +177,16 @@ edit() {
     mv "$work/App.hs" "$work/haskell/App.hs"
 }
 
+# The services of the development build that run, each with its number.
+services() {
+    adb shell dumpsys activity services katdroid.gps.dev | grep -o 'ServiceRecord{[^ ]*' | sort -u
+}
+
 # Edits run in the development build without another install, and once GHCi has
-# connected the app takes no more connections. KATDROID_EDITS says how many
-# edits, to see what a long session does.
+# connected the app takes no more connections. The service runs on meanwhile.
+# KATDROID_EDITS says how many edits, to see what a long session does.
 loop() {
-    local open uid failure=0
+    local open uid service failure=0
     # Of its own group, so that ghcid can be stopped with all it started.
     setsid nix run --accept-flake-config path:.#gps-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
     pids+=("-$!")
@@ -119,12 +198,17 @@ loop() {
         echo "user $uid listens: $open"
         failure=1
     fi
+    service=$(services)
     for i in $(seq "${KATDROID_EDITS:-3}"); do
         # As long as an editor's user takes at the least.
         sleep 2
         edit "edit $i"
         logged "edit $i: [0-9]*" 30 || { tail -30 "$work/output"; return 1; }
     done
+    if [ -z "$service" ] || [ "$(services)" != "$service" ]; then
+        echo "the service was \"$service\", and is \"$(services)\""
+        failure=1
+    fi
     return $failure
 }
 
@@ -156,8 +240,9 @@ with_sources() {
 }
 
 # Not left on the phone, where it is no use without ghcid.
-loop_removed() {
+development() {
     local failure=0
+    others || failure=1
     with_sources loop || failure=1
     adb uninstall katdroid.gps.dev || failure=1
     return $failure
@@ -165,14 +250,16 @@ loop_removed() {
 
 # All of them first, so that the phone is not left waiting for a build.
 # One that does not build fails in its turn.
-nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,gps-app,gps-ghcid,gps-quick} || true
+nix build --accept-flake-config --no-link --keep-going path:.#{test-app,gradle-app,map-app,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
 
 failed=()
 for app in "answers test-app katdroid.answer" "answers gradle-app katdroid.compose" \
-    "with_sources quick" gps loop_removed; do
+    map "with_sources quick" gps development; do
     echo "== $app"
     $app || failed+=("$app")
 done
+
+for package in answer compose map gps; do adb shell am force-stop katdroid.$package; done
 
 if [ ${#failed[@]} -gt 0 ]; then
     printf 'failed: %s\n' "${failed[@]}"
