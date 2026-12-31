@@ -54,7 +54,7 @@ buildPackages.writeShellScriptBin "katdroid-ghci" ''
     done <<< "$status"
     if [ $((kilobytes / 1024)) -gt "$limit" ]; then
       echo "katdroid-ghci: stopped GHC, as it took more than $limit MB of memory (KATDROID_GHCI_MEMORY)" \
-        | tee "''${KATDROID_GHCI_LOG:-/dev/null}" >&2
+        | tee -a "''${KATDROID_GHCI_LOG:-/dev/null}" >&2
       kill -KILL $ghc
     fi
   done & watch=$!
