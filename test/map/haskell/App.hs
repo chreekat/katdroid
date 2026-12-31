@@ -140,6 +140,16 @@ happened env app = \case
         over' <- JNI.new env "android/widget/FrameLayout" context [L activity]
         both <- JNI.new env "android/widget/FrameLayout" context [L activity]
         for_ [view', over'] $ \part -> JNI.run env both "addView" "(Landroid/view/View;)V" [L part]
+        -- Whose map it is must be seen on it.
+        credit <- JNI.new env "android/widget/TextView" context [L activity]
+        whose <- JNI.string env "\169 OpenStreetMap"
+        JNI.run env credit "setText" "(Ljava/lang/CharSequence;)V" [L whose]
+        JNI.run env credit "setTextColor" "(I)V" [I (-16777216)]
+        JNI.run env credit "setBackgroundColor" "(I)V" [I (-1)]
+        -- At the bottom right, above where Android may draw its bar.
+        corner <- JNI.new env "android/widget/FrameLayout$LayoutParams" "(III)V" [I (-2), I (-2), I 85]
+        JNI.run env corner "setMargins" "(IIII)V" [I 0, I 0, I 30, I 150]
+        JNI.run env both "addView" "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V" [L credit, L corner]
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L both]
         events' <- JNI.new env "katdroid/map/MapEvents" context [L activity]
         screen <- Screen <$> JNI.keep env view' <*> JNI.keep env over' <*> JNI.keep env events' <*> newIORef Nothing
