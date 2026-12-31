@@ -19,6 +19,7 @@ buildPackages.runCommand "feedback-loop"
       buildPackages.haskellPackages.ghcid
       buildPackages.procps
       buildPackages.socat
+      buildPackages.util-linux
     ];
   }
   ''
@@ -41,12 +42,12 @@ buildPackages.runCommand "feedback-loop"
     mkdir packages modules
     # The names that the app listens under.
     listening() {
-      sed -n "s/.* 00010000 .*@katdroid-$process-\\(.*\\)/\\1/p" /proc/net/unix | sort | paste -sd ' '
+      sed -n "s/.* 00010000 .*@katdroid-check-\\(.*\\)/\\1/p" /proc/net/unix | sort | paste -sd ' '
     }
     start() {
       ${stdenv.hostPlatform.emulator buildPackages} \
-        -E LD_LIBRARY_PATH=${android-runtime}:${app.libraries.development}/lib \
-        ./process packages > process.log 2>&1 &
+        -E LD_LIBRARY_PATH=${android-runtime}:${app.haskellLibraries.development}/lib \
+        ./process check packages > process.log 2>&1 &
       process=$!
       for _ in $(seq 100); do [ "$(listening)" = "ghci stderr stdout" ] && break; sleep 0.1; done
       [ "$(listening)" = "ghci stderr stdout" ] || fail "listens as: $(listening)"
@@ -56,21 +57,23 @@ buildPackages.runCommand "feedback-loop"
       forwards=()
       for name in 7010:ghci 7011:stdout 7012:stderr; do
         socat TCP-LISTEN:''${name%:*},bind=127.0.0.1,reuseaddr \
-          ABSTRACT-CONNECT:katdroid-$process-''${name#*:} &
+          ABSTRACT-CONNECT:katdroid-check-''${name#*:} &
         forwards+=($!)
       done
       for _ in $(seq 100); do [ $(grep -c ' 0A ' /proc/net/tcp) = 3 ] && return; sleep 0.1; done
       fail "socat does not listen"
     }
     stop() { kill $process ''${forwards[@]} 2> /dev/null || true; }
-    ghci_runs() { pgrep -f -- --interactive > /dev/null; }
+    # Of the session that this check started last.
+    ghci_runs() { pgrep -s $session -f -- --interactive > /dev/null; }
 
     start
     cp --no-preserve=mode ${./App.hs} modules/App.hs
     cd modules
     # Runs on for a while after the app has the new code.
-    ghcid -c ${lib.getExe app.ghci} \
+    setsid ghcid -c ${lib.getExe app.ghci} \
       --test 'Reload.reload >> Control.Concurrent.threadDelay 2000000' > ../ghcid.log 2>&1 &
+    session=$!
     cd ..
     await "version 1: 3.75" answers
     [ -z "$(listening)" ] || fail "still listens as: $(listening)"
@@ -79,7 +82,7 @@ buildPackages.runCommand "feedback-loop"
     await "version 2: 3.75" answers
 
     # GHCi is not left behind.
-    pkill -KILL -x ghcid
+    kill -KILL $session
     for _ in $(seq 100); do ghci_runs || break; sleep 0.1; done
     if ghci_runs; then fail "GHCi outlives ghcid"; fi
     stop
@@ -87,7 +90,8 @@ buildPackages.runCommand "feedback-loop"
     # Nor does it take all the memory there is, though it has more to do.
     start
     cd modules
-    tail -f /dev/null | KATDROID_GHCI_MEMORY=100 ${lib.getExe app.ghci} > ../ghcid.log 2>&1 &
+    KATDROID_GHCI_MEMORY=100 setsid ${lib.getExe app.ghci} < <(sleep 60) > ../ghcid.log 2>&1 &
+    session=$!
     cd ..
     for _ in $(seq 300); do grep 'more than 100 MB of memory' ghcid.log && break; sleep 0.1; done
     for _ in $(seq 20); do ghci_runs || break; sleep 0.1; done
@@ -99,9 +103,9 @@ buildPackages.runCommand "feedback-loop"
     # same looks find both in the development build.
     interprets() { ${tool "strings"} $1/lib/libapp.so | grep 'GHCi\.Message' > /dev/null; }
     debuggable() { aapt2 dump badging $1 > badging; grep -q application-debuggable badging; }
-    interprets ${app.libraries.development} || fail "no interpreter for development"
+    interprets ${app.haskellLibraries.development} || fail "no interpreter for development"
     debuggable ${app.development} || fail "development build not debuggable"
-    if interprets ${app.libraries.release}; then fail "an interpreter in the release"; fi
+    if interprets ${app.haskellLibraries.release}; then fail "an interpreter in the release"; fi
     if debuggable ${app.release}; then fail "the release is debuggable"; fi
     touch $out
   ''

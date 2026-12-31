@@ -1,22 +1,22 @@
 package katdroid.gps;
 
-import android.location.Location;
-import android.location.LocationListener;
+import android.view.MotionEvent;
+import katdroid.Haskell;
 import katdroid.HaskellActivity;
 
 /** Passes on to Haskell what Android tells this app: see App.hs. */
-public final class MainActivity extends HaskellActivity implements LocationListener {
-    private static final int PERMITTED = 2;
-    private static final int LOCATED = 3;
+public final class MainActivity extends HaskellActivity {
+    private static final int PERMITTED = 0;
+    private static final int TOUCHED = 2;
 
     /** After the user has answered, whatever the answer. */
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        tell(PERMITTED, null);
+        Haskell.tell(this, PERMITTED, null);
     }
 
     @Override
-    public void onLocationChanged(Location location) {
-        tell(LOCATED, location);
+    public boolean onTouchEvent(MotionEvent event) {
+        return event.getAction() == MotionEvent.ACTION_DOWN && Haskell.ask(this, TOUCHED, event);
     }
 }

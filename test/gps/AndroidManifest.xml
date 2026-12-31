@@ -2,12 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="katdroid.gps">
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <application android:label="katdroid gps" android:extractNativeLibs="true" android:allowBackup="false">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:label="katdroid gps" android:icon="@drawable/tracking" android:theme="@style/Theme"
+        android:extractNativeLibs="true" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Ends when the user swipes the app away. -->
+        <service android:name=".Tracking" android:exported="false"
+            android:label="Following the phone" android:icon="@drawable/tracking"
+            android:foregroundServiceType="location" android:stopWithTask="true" />
     </application>
 </manifest>

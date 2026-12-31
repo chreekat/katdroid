@@ -12,10 +12,10 @@ int main(int count, char **arguments) {
         return 1;
     }
     void (*init)(void) = dlsym(library, "katdroid_init");
-    void (*serve)(const char *) = dlsym(library, "katdroid_serve");
-    int64_t (*event)(void *, void *, int64_t, int32_t, void *) =
-        dlsym(library, "Java_katdroid_HaskellActivity_event");
+    void (*serve)(const char *, const char *) = dlsym(library, "katdroid_serve");
+    int64_t (*event)(void *, void *, int64_t, int32_t, void *, void *) =
+        dlsym(library, "Java_katdroid_Haskell_event");
     init();
-    serve(arguments[1]);
-    for (int64_t state = 0;; usleep(50000)) state = event(0, 0, state, 2, 0);
+    serve(arguments[1], arguments[2]);
+    for (int64_t state = 0;; usleep(50000)) state = event(0, 0, state, 4, 0, 0);
 }

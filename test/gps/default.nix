@@ -6,6 +6,7 @@ haskellApp {
   manifest = ./AndroidManifest.xml;
   java = ./java;
   haskell = ./haskell;
+  appResources = ./resources;
   packages = packages: [
     packages.aeson
     packages.direct-sqlite

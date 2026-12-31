@@ -24,5 +24,5 @@ buildPackages.writeShellScriptBin "${name}-quick" ''
   cp --no-preserve=mode ${shell} app.apk
   ${lib.getExe buildPackages.zip} -q app.apk lib/arm64-v8a/libapp.so
   ${shell.sign} app.apk
-  ${callPackage ./start.nix { }} app.apk > /dev/null
+  ${callPackage ./start.nix { }} app.apk
 ''

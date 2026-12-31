@@ -1,5 +1,6 @@
 # An app whose Haskell is in a module App, with a value `handler`: see
-# haskell/Application.hs. Its Java extends katdroid.HaskellActivity.
+# haskell/Application.hs. Its Java extends katdroid.HaskellActivity and, to go on
+# without an activity, katdroid.HaskellService.
 #
 # The sources are the same for a release and for development. A development
 # build has none of the app's Haskell in it, but GHC's interpreter, which
@@ -11,7 +12,7 @@
   buildPackages,
   callPackage,
   haskellPackages,
-  # test/apk.nix, but for the arguments that differ from app to app.
+  # apk.nix, but for the arguments that differ from app to app.
   apk,
   name,
   # Holds AndroidManifest.xml.
@@ -21,6 +22,10 @@
   haskell,
   # Of Hackage, given haskellPackages.
   packages ? (_: [ ]),
+  # See apk.nix.
+  appResources ? null,
+  appAssets ? null,
+  androidLibraries ? [ ],
 }:
 let
   library =
@@ -30,7 +35,8 @@ let
         name = "app";
         exports = [
           "JNI_OnLoad"
-          "Java_katdroid_HaskellActivity_event"
+          "Java_katdroid_Haskell_run"
+          "Java_katdroid_Haskell_event"
         ];
       }
       // arguments
@@ -55,6 +61,8 @@ let
       ln -s ${java}/ $out/java
     '';
 
+  header = buildPackages.runCommand "header" { } "install -D ${./jni.h} $out/katdroid.h";
+
   # Given flags that say where the app's Haskell is.
   releaseLibrary =
     flags:
@@ -62,16 +70,21 @@ let
       sources = [
         ./release/Release.hs
         ./release/release.c
+        ./compiled/Run.hs
         ./jni.c
       ];
       inherit packages;
-      flags = flags ++ [ "-i${./haskell}" ];
+      flags = flags ++ [
+        "-i${./haskell}"
+        "-optc-I${header}"
+      ];
     };
 
   developmentLibrary = library {
     sources = [
       ./development/Host.hs
       ./development/host.c
+      ./compiled/Run.hs
       ./jni.c
     ];
     packages = packages: [
@@ -85,6 +98,7 @@ let
     ];
     flags = [
       "-i${./haskell}"
+      "-optc-I${header}"
       # See the functions named __wrap in host.c.
       "-optl-Wl,--wrap=loadNativeObj"
       "-optl-Wl,--wrap=mmapForLinker"
@@ -103,6 +117,12 @@ let
     tree.register_namespace("android", android)
     manifest = tree.parse(sys.argv[1]).getroot()
     manifest.find("application").set(f"{{{android}}}allowNativeHeapPointerTagging", "false")
+    # The phone has each only once, and the release may have it.
+    for provider in manifest.iter("provider"):
+        key, package = f"{{{android}}}authorities", manifest.get("package")
+        provider.set(key, ";".join(
+            package + ".dev" + name[len(package):] if name.startswith(package) else name
+            for name in provider.get(key).split(";")))
     print(tree.tostring(manifest, encoding="unicode"))
     PYTHON
   '';
@@ -112,15 +132,19 @@ rec {
     inherit name;
     source = source manifest;
     native = native (releaseLibrary [ "-i${haskell}" ]);
+    inherit appResources appAssets androidLibraries;
   };
 
   development = apk {
     name = "${name}-dev";
     source = source developmentManifest;
     native = native developmentLibrary;
+    inherit appResources appAssets androidLibraries;
     linkFlags = [
       "--debug-mode"
       "--rename-manifest-package $(sed -n 's/.*package=\"\\([^\"]*\\)\".*/\\1/p' ${manifest}).dev"
+      # So that resources are found under the name the app now has.
+      "--rename-resources-package $(sed -n 's/.*package=\"\\([^\"]*\\)\".*/\\1/p' ${manifest}).dev"
     ];
   };
 
@@ -137,6 +161,7 @@ rec {
     shell = apk {
       name = "${name}-shell";
       source = source manifest;
+      inherit appResources appAssets androidLibraries;
       # The libraries beside libapp.so are the same in both builds.
       native = buildPackages.runCommand "${name}-shell-native" { } ''
         cp -rL --no-preserve=mode ${native developmentLibrary} $out
@@ -146,7 +171,7 @@ rec {
   };
 
   # For checking how each is made.
-  libraries = {
+  haskellLibraries = {
     release = releaseLibrary [ "-i${haskell}" ];
     development = developmentLibrary;
   };

@@ -19,12 +19,15 @@ module JNI (
     string,
     text,
     array,
+    none,
+    instanceOf,
+    same,
     keep,
     release,
 ) where
 
 import Control.Exception (Exception, throwIO)
-import Control.Monad (unless, zipWithM_)
+import Control.Monad (unless, when, zipWithM_)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Internal qualified as ByteString (create)
 import Data.ByteString.Unsafe qualified as ByteString (unsafeUseAsCString)
@@ -34,7 +37,7 @@ import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf16LE, encodeUtf16LE)
 import Data.Word (Word16, Word8)
 import Foreign (Ptr, alloca, allocaBytes, castPtr, free, nullPtr, peek, plusPtr, poke)
-import Foreign.C (CString, peekCString, withCString)
+import Foreign.C (CInt (..), CString, peekCString, withCString)
 
 -- | The Java thread that a native method was called on. Good on that thread
 -- alone, until the method returns.
@@ -105,6 +108,28 @@ foreign import ccall "katdroid_new_array"
 
 foreign import ccall "katdroid_set_element"
     c_set_element :: Env -> Object -> Int32 -> Object -> IO ()
+
+-- | Java's null.
+none :: Object
+none = Object nullPtr
+
+foreign import ccall "katdroid_instance_of"
+    c_instance_of :: Env -> Object -> CString -> IO CInt
+
+foreign import ccall "katdroid_same"
+    c_same :: Env -> Object -> Object -> IO CInt
+
+-- | Whether the object is of the class or one that extends it, the class
+-- given as @java/lang/Object@.
+instanceOf :: Env -> Object -> String -> IO Bool
+instanceOf env object name = do
+    answer <- withCString name (c_instance_of env object)
+    when (answer < 0) $ throwIO (JavaException ("no class " <> name))
+    pure (answer /= 0)
+
+-- | Whether both are the same object, which can go by several pointers.
+same :: Env -> Object -> Object -> IO Bool
+same env a b = (/= 0) <$> c_same env a b
 
 -- | Makes the same object good until it is released.
 foreign import ccall "katdroid_keep"
