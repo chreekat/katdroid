@@ -353,13 +353,16 @@ phone's position each second.
 The first way was chosen as it has been built, it keeps fast feedback, and
 MapLibre draws the map and the symbols on it.
 
-For chartta's plan, none of it built here yet:
+For chartta's plan:
 
 - The first thing to try on the phone is a detailed area of chartta's
   OpenStreetMap, and a raster map, with chartta's symbols as layers. Whether
   MapLibre draws those fast enough is the main thing not known.
-- Every APK is signed with the test key in this repository, and says that it
-  is version 1. Before anyone else is given chartta, `haskellApp` must take
-  its key and its version.
+- An app says its version to `haskellApp` (`versionCode`, `versionName`), and
+  its `sign` signs the release with the app's own key, which only that
+  program reads. Before anyone else is given chartta, it needs a key. Until
+  then it has the test key of this repository, as development builds always
+  have. A check in `flake.nix` tries both; no phone has yet installed an app
+  signed so.
 - Threads that Haskell starts must end before ghcid's new code takes over,
   and what is to outlast that must be saved, as in SQLite.

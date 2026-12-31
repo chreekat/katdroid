@@ -139,6 +139,36 @@
         # that is in no release.
         feedback-loop = cross.callPackage ./test/loop { app = gps; };
 
+        # An app has the version it is given, and is signed with its own key
+        # and no longer with the test key.
+        own-key =
+          let
+            app = apk {
+              name = "own-key";
+              source = ./test/app;
+              native = answer;
+              versionCode = 7;
+              versionName = "1.2 beta";
+            };
+          in
+          pkgs.runCommand "own-key"
+            {
+              nativeBuildInputs = [
+                pkgs.aapt
+                pkgs.apksigner
+                pkgs.jdk_headless
+              ];
+            }
+            ''
+              keytool -genkeypair -keystore key -storepass secret -keyalg RSA -dname CN=own
+              ${pkgs.lib.getExe app.withOwnKey} --ks key --ks-pass pass:secret --out app.apk
+              aapt2 dump badging app.apk | grep "versionCode='7' versionName='1.2 beta'"
+              apksigner verify --print-certs app.apk > signers
+              grep "certificate DN: CN=own$" signers
+              [ $(grep -c "certificate DN" signers) = 1 ]
+              touch $out
+            '';
+
         # A stub library lacking a symbol fails only when a program that
         # wants the symbol is linked. Bionic does not take symbols away, so
         # each one in an older release's libraries, here those nixpkgs
