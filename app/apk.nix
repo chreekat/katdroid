@@ -1,0 +1,136 @@
+# An APK built with single tools, without Gradle: aapt2, javac, d8, a signer.
+{
+  lib,
+  runCommand,
+  fetchurl,
+  jdk_headless,
+  aapt,
+  apksigner,
+  zip,
+  unzip,
+  python3,
+  # What the app is compiled against.
+  androidJar,
+  name,
+  # Holds AndroidManifest.xml and `java`.
+  source,
+  # The Haskell library the app calls, laid out as ../test/jni does.
+  native,
+  # The app's directory of resources, `res` in other projects.
+  appResources ? null,
+  # A directory of files for the app to read as they are, by AssetManager.
+  appAssets ? null,
+  # Android libraries (.aar) and Java ones (.jar) with all that they need in
+  # turn: nothing is looked up. What an Android library's manifest asks for
+  # is printed, and is for the app's own to ask for.
+  androidLibraries ? [ ],
+  # Oldest Android the app installs on.
+  minApiLevel,
+  # The Android the app is made for.
+  targetApiLevel,
+  # Further flags for aapt2 link.
+  linkFlags ? [ ],
+}:
+let
+  path = directory: if directory == null then "" else "${directory}";
+  # d8 is one of R8's entry points.
+  r8 = fetchurl {
+    url = "https://dl.google.com/android/maven2/com/android/tools/r8/9.6.3/r8-9.6.3.jar";
+    hash = "sha256-G2oa4uCIx4ISVsceHl33sNCx5O05e+3neb/hFnVIlaw=";
+  };
+  sign = "${lib.getExe apksigner} sign --ks ${../test/test.keystore} --ks-pass pass:katdroid";
+in
+runCommand "${name}.apk"
+  {
+    nativeBuildInputs = [
+      jdk_headless
+      aapt
+      zip
+      unzip
+      python3
+    ];
+    # For one made from this one.
+    passthru = { inherit sign; };
+  }
+  ''
+    # Sorts out what is in the library $1.
+    add() {
+      local name=$(basename "$1") directory
+      if [[ $name == *.jar ]]; then
+        ln -s "$1" "jars/$name"
+        return
+      fi
+      directory=libraries/$name
+      unzip -q "$1" -d "$directory"
+      for jar in $(cd "$directory" && find classes.jar libs -name '*.jar' 2> /dev/null); do
+        ln -s "$PWD/$directory/$jar" "jars/$name-$(basename "$jar")"
+      done
+      if [ -n "$(ls "$directory/res" 2> /dev/null)" ]; then
+        aapt2 compile --dir "$directory/res" -o "compiled/libraries/$name.zip"
+      fi
+      if [ -d "$directory/assets" ]; then cp -r "$directory/assets/." assets; fi
+      if [ -d "$directory/jni/arm64-v8a" ]; then cp "$directory"/jni/arm64-v8a/*.so lib/arm64-v8a; fi
+      python3 -I - "$directory/AndroidManifest.xml" "$name" > package <<'PYTHON'
+    import sys
+    import xml.etree.ElementTree as tree
+    manifest = tree.parse(sys.argv[1]).getroot()
+    print(manifest.get("package"))
+    android = "{http://schemas.android.com/apk/res/android}"
+    for element in [*manifest, *(manifest.find("application") or [])]:
+        if element.tag not in ("application", "uses-sdk"):
+            print(sys.argv[2], "asks for", element.tag, element.get(android + "name"), file=sys.stderr)
+    PYTHON
+      packages+=("$(cat package)")
+    }
+
+    mkdir -p libraries jars compiled/libraries assets lib/arm64-v8a generated
+    packages=()
+    ${lib.concatMapStrings (library: "add ${library}\n") androidLibraries}
+    if [ -n "${path appResources}" ]; then
+      aapt2 compile --dir ${path appResources} -o compiled/app.zip
+    fi
+    # The app's last, as the last to define a resource has its way.
+    overlays=()
+    for zip in compiled/libraries/*.zip compiled/app.zip; do
+      [ -e "$zip" ] || continue
+      overlays+=(-R "$zip")
+    done
+
+    aapt2 link -o app.apk --manifest ${source}/AndroidManifest.xml -I ${androidJar} \
+      --min-sdk-version ${minApiLevel} --target-sdk-version ${targetApiLevel} \
+      --version-code 1 --version-name 1${lib.concatMapStrings (flag: " ${flag}") linkFlags} \
+      --auto-add-overlay "''${overlays[@]}" --java generated \
+      ''${packages:+--extra-packages "$(IFS=:; echo "''${packages[*]}")"}
+
+    mkdir classes
+    javac -source 8 -target 8 -Xlint:-options -bootclasspath ${androidJar} -d classes \
+      -cp "$(find jars -name '*.jar' | paste -sd :)" \
+      $(find -L ${source}/java ${native}/java generated -name '*.java')
+    # Else the app is only found to lack it when it is opened.
+    activity=$(aapt2 dump badging app.apk | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p")
+    if [ ! -e "classes/''${activity//.//}.class" ]; then
+      echo "the manifest starts $activity, which is not in the Java"
+      exit 1
+    fi
+    java -cp ${r8} com.android.tools.r8.D8 --lib ${androidJar} --min-api ${minApiLevel} --output . \
+      $(find classes -name '*.class') $(find jars -name '*.jar')
+
+    cp -rL --no-preserve=mode ${native}/{lib,assets} .
+    if [ -n "${path appAssets}" ]; then cp -rL --no-preserve=mode ${path appAssets}/. assets; fi
+    find classes*.dex lib assets -exec touch -d 1980-01-01T00:00:00Z {} +
+    TZ=UTC zip -q -X -r app.apk classes*.dex lib assets
+
+    # Android refuses an app made for API 30 or later whose resource table
+    # is compressed or not at a multiple of four bytes.
+    python3 -I - <<'PYTHON'
+    import struct, zipfile
+    info = zipfile.ZipFile("app.apk").getinfo("resources.arsc")
+    assert info.compress_type == zipfile.ZIP_STORED
+    with open("app.apk", "rb") as apk:
+        apk.seek(info.header_offset + 26)
+        name, extra = struct.unpack("<HH", apk.read(4))
+    assert (info.header_offset + 30 + name + extra) % 4 == 0
+    PYTHON
+
+    ${sign} --out $out app.apk
+  ''
