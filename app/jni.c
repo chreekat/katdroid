@@ -114,6 +114,20 @@ void katdroid_set_element(JNIEnv *env, jobjectArray array, jsize index, jobject 
     (*env)->SetObjectArrayElement(env, array, index, element);
 }
 
+jdoubleArray katdroid_new_doubles(JNIEnv *env, const jdouble *numbers, jsize length) {
+    jdoubleArray array = (*env)->NewDoubleArray(env, length);
+    if (array) (*env)->SetDoubleArrayRegion(env, array, 0, length, numbers);
+    return array;
+}
+
+jsize katdroid_array_length(JNIEnv *env, jarray array) {
+    return (*env)->GetArrayLength(env, array);
+}
+
+void katdroid_get_doubles(JNIEnv *env, jdoubleArray array, jsize length, jdouble *numbers) {
+    (*env)->GetDoubleArrayRegion(env, array, 0, length, numbers);
+}
+
 jobject katdroid_keep(JNIEnv *env, jobject object) {
     return (*env)->NewGlobalRef(env, object);
 }
