@@ -61,7 +61,8 @@ haskellApp {
     cp ${chartta "osm.pmtiles" "sha256-DyKzbNld8x06sve07Ucxntn0zpLTYhY+/zG99TQkZ8o="} $out/osm.pmtiles
     # Which says whose data it is.
     cp ${chartta "README.md" "sha256-CQdtjSd9Ey2fIuermv9n9BSSb9ZQYnI51nvkB8bVOaE="} $out/licenses/osm.pmtiles.md
-    cp ${spdx-license-list-data.text}/text/ODbL-1.0.txt $out/licenses
+    cp ${./land-cover.md} $out/licenses/osm.pmtiles-land-cover.md
+    cp ${spdx-license-list-data.text}/text/{ODbL-1.0,CC-BY-4.0}.txt $out/licenses
     # Of AndroidX, Kotlin's libraries, OkHttp, Okio, Gson and Timber.
     cp ${spdx-license-list-data.text}/text/Apache-2.0.txt $out/licenses
   '';
