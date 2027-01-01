@@ -7,6 +7,7 @@
   jdk_headless,
   aapt,
   apksigner,
+  bundletool,
   zip,
   unzip,
   python3,
@@ -59,6 +60,65 @@ let
     esac
     exec ${lib.getExe apksigner} sign "$@" ${app}
   '';
+  # What the Play Store takes of a new app, not signed: see bundleWithOwnKey.
+  # It has in it what the APK has.
+  bundle =
+    runCommand "${name}.aab"
+      {
+        nativeBuildInputs = [
+          aapt
+          bundletool
+          python3
+        ];
+      }
+      ''
+        aapt2 convert --output-format proto -o proto.apk ${app}
+        python3 -I - <<'PYTHON'
+        import re, zipfile
+        # A bundle has each kind of file in a directory of its own, and what
+        # no rule is for under `root`.
+        places = [
+            (r"AndroidManifest\.xml", "manifest/"),
+            (r"classes\d*\.dex", "dex/"),
+            (r"resources\.pb|(res|lib|assets)/.*", ""),
+            # The APK's signature.
+            (r"META-INF/([^/]*\.(SF|RSA|DSA|EC)|MANIFEST\.MF)", None),
+            (r".*", "root/"),
+        ]
+        apk = zipfile.ZipFile("proto.apk")
+        with zipfile.ZipFile("base.zip", "w") as base:
+            for name in sorted(apk.namelist()):
+                place = next(place for pattern, place in places if re.fullmatch(pattern, name))
+                if place is not None:
+                    base.writestr(zipfile.ZipInfo(place + name), apk.read(name), zipfile.ZIP_DEFLATED)
+        PYTHON
+        # For an app whose manifest lets the phone map its libraries from the
+        # APK, and not unpack them first: with pages of 16 KB it can do so only
+        # if they are aligned to that.
+        cat > config.json <<END
+        {
+          "optimizations": {
+            "uncompressNativeLibraries": { "enabled": true, "alignment": "PAGE_ALIGNMENT_16K" }
+          }
+        }
+        END
+        bundletool build-bundle --modules=base.zip --config=config.json --output=$out
+        bundletool validate --bundle=$out > /dev/null
+      '';
+  # Signs the bundle for an upload to the Play Store, with the options of
+  # `jarsigner`, last the key's name:
+  # `-keystore KEYSTORE -signedjar APP.aab NAME`.
+  bundleWithOwnKey = writeShellScriptBin "${name}-sign-bundle" ''
+    # Else it would sign the one in the store in place.
+    case " $* " in
+      *" -signedjar "*) ;;
+      *)
+        echo "say where the signed bundle goes: -signedjar APP.aab" >&2
+        exit 1
+        ;;
+    esac
+    exec ${lib.getExe' jdk_headless "jarsigner"} "''${@:1:$#-1}" ${bundle} "''${@: -1}"
+  '';
   app = runCommand "${name}.apk"
     {
       nativeBuildInputs = [
@@ -69,7 +129,14 @@ let
         python3
       ];
       # The first is for one made from this one.
-      passthru = { inherit sign withOwnKey; };
+      passthru = {
+        inherit
+          sign
+          withOwnKey
+          bundle
+          bundleWithOwnKey
+          ;
+      };
     }
     ''
       # Sorts out what is in the library $1.

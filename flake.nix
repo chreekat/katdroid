@@ -50,6 +50,23 @@
           }
           // app
         );
+      # An APK as the Play Store makes one of a bundle, but for all phones.
+      fromBundle =
+        bundle:
+        pkgs.runCommand "bundled.apk"
+          {
+            nativeBuildInputs = [
+              pkgs.bundletool
+              pkgs.unzip
+            ];
+          }
+          ''
+            bundletool validate --bundle=${bundle} > /dev/null
+            bundletool build-apks --bundle=${bundle} --output=app.apks --mode=universal \
+              --aapt2=${pkgs.lib.getExe' pkgs.aapt "aapt2"} \
+              --ks=${./haskell/test.keystore} --ks-pass=pass:katdroid --ks-key-alias=test
+            unzip -p app.apks universal.apk > $out
+          '';
       # Other people's, for trying the SDK directory on.
       apps = pkgs.callPackage ./test/apps { androidSdk = self.packages.${system}.android-sdk; };
       haskellApp = app: cross.callPackage ./haskell/app ({ inherit apk; } // app);
@@ -113,24 +130,9 @@
           androidSdk = self.packages.${system}.android-sdk;
           inherit answer;
         };
-        # An APK as the Play Store makes one of the bundle, but for all phones.
-        bundled-app =
-          pkgs.runCommand "katdroid-bundled.apk"
-            {
-              nativeBuildInputs = [
-                pkgs.bundletool
-                pkgs.unzip
-              ];
-            }
-            ''
-              bundle=${self.packages.${system}.gradle-app.bundle}
-              bundletool validate --bundle=$bundle
-              bundletool dump config --bundle=$bundle | grep PAGE_ALIGNMENT_16K
-              bundletool build-apks --bundle=$bundle --output=app.apks --mode=universal \
-                --aapt2=${pkgs.lib.getExe' pkgs.aapt "aapt2"} \
-                --ks=${./haskell/test.keystore} --ks-pass=pass:katdroid --ks-key-alias=test
-              unzip -p app.apks universal.apk > $out
-            '';
+        bundled-app = fromBundle self.packages.${system}.gradle-app.bundle;
+        bundled-gps-app = fromBundle gps.release.bundle;
+        bundled-map-app = fromBundle map.release.bundle;
         inherit (apps) antennapod tusky;
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.
@@ -205,6 +207,41 @@
               apksigner verify --print-certs app.apk > signers
               grep "certificate DN: CN=own$" signers
               [ $(grep -c "certificate DN" signers) = 1 ]
+              touch $out
+            '';
+
+        # An APK made from an app's bundle has the same in it as the app. The
+        # bundle is signed with the app's own key.
+        bundles =
+          pkgs.runCommand "bundles"
+            {
+              nativeBuildInputs = [
+                pkgs.aapt
+                pkgs.jdk_headless
+                pkgs.python3
+              ];
+            }
+            ''
+              same() {
+                python3 -I ${./test/same-app.py} "$1" "$2"
+                for apk in "$1" "$2"; do
+                  aapt2 dump badging "$apk" > $(basename "$apk").badging
+                  # bundletool adds one that lists the app's languages, and so
+                  # changes how many there are.
+                  aapt2 dump resources "$apk" | grep -vE 'xml/splits0|entryCount=' > $(basename "$apk").resources
+                done
+                diff $(basename "$1").badging $(basename "$2").badging
+                diff $(basename "$1").resources $(basename "$2").resources
+              }
+              same ${gps.release} ${self.packages.${system}.bundled-gps-app}
+              same ${map.release} ${self.packages.${system}.bundled-map-app}
+
+              keytool -genkeypair -keystore key -storepass secret -keyalg RSA -dname CN=own -alias upload
+              ${pkgs.lib.getExe gps.release.bundleWithOwnKey} -keystore key -storepass secret -signedjar app.aab upload
+              if ${pkgs.lib.getExe gps.release.bundleWithOwnKey} -keystore key -storepass secret upload; then exit 1; fi
+              jarsigner -verify -verbose -certs app.aab > signers
+              grep "CN=own" signers
+              grep "jar verified" signers
               touch $out
             '';
 
