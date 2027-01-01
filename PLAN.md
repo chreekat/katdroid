@@ -36,6 +36,7 @@ without AOSP's build system.
 - The base, a toolchain for apps in any language, stands without Haskell,
   which is a layer on it.
 - Usable without Nix by who packages it for a distribution.
+- Apps made with it can go on the Play Store.
 
 ## Non-goals
 
@@ -58,6 +59,12 @@ fixes made as an overlay can be offered upstream as they are.
 
 The flake pins nixpkgs and gives the overlay and what it builds: the C
 compiler, a program linked with it, GHC.
+
+The base, in `base/`, gives two directories laid out as Google's are, an SDK
+for `ANDROID_HOME` and an NDK for `ANDROID_NDK_HOME`. That layout is the
+whole of its interface: what is built on it, the Haskell layer in `haskell/`
+included, uses it as it would Google's. Building and signing an APK, running
+it, and the licenses an app shows are for whoever uses the base.
 
 The Java side (milestones 3 and 4) has nothing in nixpkgs to repair, so it
 is new derivations. Each piece is built straight from the AOSP repository
@@ -370,33 +377,60 @@ For chartta's plan:
 - Threads that Haskell starts must end before ghcid's new code takes over,
   and what is to outlast that must be saved, as in SQLite.
 
-### 8. The base stands alone
+### 8. The SDK builds other people's apps
 
-`base/` holds what an app in any language needs, `haskell/` what Haskell
-adds. They meet in a directory that any language can make: `lib`, the
-libraries as an APK has them, `java`, the classes that call them, and
-`assets`, the licenses of what they contain.
+The base is an SDK and an NDK directory (see Design). Small projects show
+that each part works; real apps, pinned to a release and built for arm64
+with our directories in place of Google's, show what is missing.
 
 1. An app with Java and C, and no Haskell, builds: `.#c-app`. What the base
    gives is taken from packages in which all of Haskell's is an error, so
    that none of it can get in. To do: `bin/phone-check` with this app.
-2. The files are in `base/` and `haskell/`, and the overlay is two. Done: all
-   packages and checks but two have the same output paths as before.
-   Those two, `.#gradle-app` and `android-api`, hold a path that changed in
-   their text, and build.
-3. The base's steps are scripts that take their sources, tools and output
+2. The base holds no APK builder and nothing that drives a phone: those are
+   in `haskell/`, for who builds without Gradle. Done.
+3. AntennaPod (Java) and Tusky (Kotlin) build with the SDK alone, and start
+   on a phone.
+4. An app goes on the Play Store, which takes new apps as a bundle (.aab):
+   `.#gradle-app` makes one with our SDK, and the builder in `haskell/`
+   makes one with `bundletool`. Each yields an APK that runs on a phone, and
+   Play takes an upload of each.
+5. aidl: an app with an `.aidl` file builds, then Thunderbird.
+
+Demo: AntennaPod on a phone, built with nothing of Google's SDK.
+
+### 9. An NDK directory
+
+1. For C: a project with ndk-build, then Termux.
+2. For C++ and all of Android's native API: a project with CMake, then
+   Organic Maps.
+3. As the C compiler and linker of other languages: Syncthing-Fork (Go),
+   Mullvad VPN (Rust), then Joplin (React Native) and Immich (Flutter).
+   The last two download engines already built, which are not ours to
+   replace.
+
+Many apps name an exact NDK version, so each has to be pointed at ours.
+
+Demo: Organic Maps on a phone.
+
+### 10. Haskell on the two directories
+
+1. Haskell's calls to Java are tested on an ordinary Java VM, in seconds and
+   without a phone.
+2. GHC takes its C compiler and libraries from the NDK directory. The least
+   certain step: nixpkgs builds GHC with a C compiler that it wraps itself.
+3. `haskellLibrary` makes a library for any app, Gradle's too: SimpleX
+   Chat's builds.
+4. What only Android can show, activities, services and callbacks, is one
+   small app's to check on the phone.
+
+Demo: an edit to the Haskell layer is checked without building the base.
+
+### 11. Without Nix
+
+1. The base's steps are scripts that take their sources, tools and output
    directory as arguments, and Nix calls them. What they are made from is one
    list, of repository, tag, hash and license.
-4. The base builds in a container without Nix, by a distribution's own clang
-   and JDK.
-5. `androidApp` makes an APK for another flake. Native code is optional, and
-   the oldest Android that the app runs on is said once: native code that
-   needs a newer one does not build.
-6. `haskellLibrary` makes a library for any app, Gradle's too, and
-   `haskellApp` is made from it and `androidApp`. MapLibre's parts go to who
-   uses them.
-7. `JNI` and `Application` are a Cabal package. Their C stays in the app's
-   library: GHCi would load another copy, which Java has not initialized. So
-   try that first.
+2. The base builds in a Debian container by the distribution's own clang and
+   JDK, and the apps of milestone 8 build with it.
 
-Demo: an app without Haskell, made with the base in a Debian container.
+Demo: AntennaPod, made with the base in a Debian container.
