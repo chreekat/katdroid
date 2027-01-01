@@ -332,16 +332,17 @@ development() {
 
 # All of them first, so that the phone is not left waiting for a build.
 # One that does not build fails in its turn.
-nix build --accept-flake-config --no-link --keep-going path:.#{test-app,c-app,gradle-app,map-app,map-ghcid,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
+nix build --accept-flake-config --no-link --keep-going path:.#{test-app,c-app,aidl-app,gradle-app,map-app,map-ghcid,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
 
 failed=()
-for app in "answers test-app katdroid.answer" "answers c-app katdroid.c" "answers gradle-app katdroid.compose" \
+for app in "answers test-app katdroid.answer" "answers c-app katdroid.c" "answers aidl-app katdroid.aidl" \
+    "answers gradle-app katdroid.compose" \
     map edited_map "with_sources quick test/gps/haskell" gps development; do
     echo "== $app"
     $app || failed+=("$app")
 done
 
-for package in answer c compose map gps; do adb shell am force-stop katdroid.$package; done
+for package in answer c aidl compose map gps; do adb shell am force-stop katdroid.$package; done
 
 if [ ${#failed[@]} -gt 0 ]; then
     printf 'failed: %s\n' "${failed[@]}"

@@ -130,10 +130,12 @@
           androidSdk = self.packages.${system}.android-sdk;
           inherit answer;
         };
+        # A project with .aidl files.
+        aidl-app = pkgs.callPackage ./test/aidl-app { androidSdk = self.packages.${system}.android-sdk; };
         bundled-app = fromBundle self.packages.${system}.gradle-app.bundle;
         bundled-gps-app = fromBundle gps.release.bundle;
         bundled-map-app = fromBundle map.release.bundle;
-        inherit (apps) antennapod tusky;
+        inherit (apps) antennapod tusky k9;
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.
         gps-app = gps.release;

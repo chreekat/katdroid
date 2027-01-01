@@ -167,11 +167,10 @@ directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
    `android.jar`, `core-for-system-modules.jar`, `build.prop` and the
    package's description. Of the build tools: `core-lambda-stubs.jar` and
    the descriptions, and every tool must be there, though only aapt2 is run.
-   `framework.aidl` is not asked for.
+   `framework.aidl` and aidl are only asked for by an app with `.aidl` files.
 2. That directory assembled from milestone 3's `android.jar`, plus what the
    list adds. Done: `.#android-sdk`, which `.#gradle-app` builds with. Its
-   aidl, zipalign, aapt, split-select and dexdump only say that they are
-   missing, so an app with `.aidl` files does not build yet.
+   zipalign, aapt, split-select and dexdump only say that they are missing.
 3. An app with Kotlin, Compose and a native library builds with it through
    Gradle, and runs on the phone. Done: `.#gradle-app`, which
    `bin/phone-check` saw show the same answer.
@@ -391,12 +390,18 @@ with our directories in place of Google's, show what is missing.
    on a phone. They build: `.#antennapod` and `.#tusky`. To do:
    `bin/apps-check`, which starts them.
 4. An app goes on the Play Store, which takes new apps as a bundle (.aab):
-   `.#gradle-app` makes one with our SDK, and the builder in `haskell/`
-   makes one with `bundletool`. Each yields an APK that runs on a phone, and
-   Play takes an upload of each. Gradle makes its own, and `bundletool` an
-   APK of that, `.#bundled-app`. To do: that APK on a phone, which
-   `bin/apps-check` tries, the builder in `haskell/`, and the uploads.
-5. aidl: an app with an `.aidl` file builds, then Thunderbird.
+   Gradle makes one with our SDK, and the builder in `haskell/` makes one
+   with `bundletool`. Each yields an APK that runs on a phone, and Play
+   takes an upload of each. Both are made, and `bundletool` makes APKs of
+   them: `.#bundled-app`, `.#bundled-gps-app`. That the Haskell one holds
+   what the app's own APK does is the check `bundles`. To do: those APKs on a
+   phone, which `bin/apps-check` tries, and the uploads.
+5. aidl: an app with an `.aidl` file builds, then K-9 Mail, which is
+   Thunderbird under its older name. They build: `.#aidl-app` and `.#k9`.
+   To do: `bin/phone-check` with the first, and `bin/apps-check`, which
+   starts the second.
+6. API 37, which K-9 Mail is compiled against from 24.0 on, as other apps
+   will be: a second platform in the SDK directory.
 
 Demo: AntennaPod on a phone, built with nothing of Google's SDK.
 
