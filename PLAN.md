@@ -387,19 +387,19 @@ with our directories in place of Google's, show what is missing.
 2. The base holds no APK builder and nothing that drives a phone: those are
    in `haskell/`, for who builds without Gradle. Done.
 3. AntennaPod (Java) and Tusky (Kotlin) build with the SDK alone, and start
-   on a phone. They build: `.#antennapod` and `.#tusky`. To do:
-   `bin/apps-check`, which starts them.
+   on a phone. Done: `.#antennapod` and `.#tusky`, which `bin/apps-check`
+   starts.
 4. An app goes on the Play Store, which takes new apps as a bundle (.aab):
    Gradle makes one with our SDK, and the builder in `haskell/` makes one
    with `bundletool`. Each yields an APK that runs on a phone, and Play
    takes an upload of each. Both are made, and `bundletool` makes APKs of
    them: `.#bundled-app`, `.#bundled-gps-app`. That the Haskell one holds
-   what the app's own APK does is the check `bundles`. To do: those APKs on a
-   phone, which `bin/apps-check` tries, and the uploads.
+   what the app's own APK does is the check `bundles`, and
+   `bin/apps-check` saw both run. To do: the uploads.
 5. aidl: an app with an `.aidl` file builds, then K-9 Mail, which is
    Thunderbird under its older name. They build: `.#aidl-app` and `.#k9`.
-   To do: `bin/phone-check` with the first, and `bin/apps-check`, which
-   starts the second.
+   `bin/phone-check` saw the first answer. To do: `bin/apps-check` with the
+   second.
 6. API 37, which K-9 Mail is compiled against from 24.0 on, as other apps
    will be: a second platform in the SDK directory.
 

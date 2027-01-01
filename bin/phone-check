@@ -24,14 +24,15 @@ install() {
 
 # Starts the app of flake output $1, whose package is $2, and waits up to $4
 # seconds for a line in its log that matches $3, which it leaves in $answer.
+# Its activity is $5, if not MainActivity in that package.
 answer=
 check() {
-    local output=$1 package=$2 wanted=$3 seconds=$4 pid focus failure
+    local output=$1 package=$2 wanted=$3 seconds=$4 activity=${5:-.MainActivity} pid focus failure
     answer=
 
     # A fresh process, whose log alone is read, so an earlier run's answer
     # cannot pass for this one's.
-    adb shell am start -S -W -n "$package/.MainActivity" || return
+    adb shell am start -S -W -n "$package/$activity" || return
     # An app that crashed at once has no process.
     pid=$(adb shell pidof "$package") || { adb logcat -d -b crash | tail -30; return 1; }
 
@@ -72,7 +73,7 @@ check() {
 }
 
 answers() {
-    install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10
+    install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10 "${3:-}"
 }
 
 # Waits up to $3 seconds for a line in the log of the process $1 that matches
@@ -335,7 +336,7 @@ development() {
 nix build --accept-flake-config --no-link --keep-going path:.#{test-app,c-app,aidl-app,gradle-app,map-app,map-ghcid,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
 
 failed=()
-for app in "answers test-app katdroid.answer" "answers c-app katdroid.c" "answers aidl-app katdroid.aidl" \
+for app in "answers test-app katdroid.answer" "answers c-app katdroid.c katdroid.answer.MainActivity" "answers aidl-app katdroid.aidl" \
     "answers gradle-app katdroid.compose" \
     map edited_map "with_sources quick test/gps/haskell" gps development; do
     echo "== $app"
