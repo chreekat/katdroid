@@ -94,6 +94,13 @@
           source = ./test/app;
           native = answer;
         };
+        # The same answer from C, with no Haskell in it.
+        c-app = apk {
+          name = "katdroid-c";
+          linkFlags = [ "--rename-manifest-package katdroid.c" ];
+          source = ./test/app;
+          native = pkgs.callPackage ./test/c { cc = cross.stdenv.cc; };
+        };
         # The same with Kotlin and Compose, built by Gradle.
         gradle-app = pkgs.callPackage ./test/gradle-app {
           androidSdk = self.packages.${system}.android-sdk;
