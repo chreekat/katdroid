@@ -4,15 +4,17 @@ PLAN.md is the plan and the record of where it stands. Take the next step
 that is not done, and mark it done there once its check has passed: a step
 is done when its check passed, not when it builds.
 
+Work goes straight to main, with no pull request to wait for.
+
 Never use Google's SDK or NDK, not even to compare with: see Design in
 PLAN.md.
 
 Most checks run anywhere Nix does: builds and `nix flake check`. A check on
 the phone needs the workstation the phone is plugged into, where
 `nix develop -c bin/phone-check` runs the test app and checks its answer.
-A cloud session that reaches such a check pushes its branch and the APK
+A cloud session that reaches such a check pushes its commits and the APK
 alone (`cachix push katdroid "$(nix build --no-link --print-out-paths
-.#test-app)"`), and ends by asking for that run, naming the branch.
+.#test-app)"`), and ends by asking for that run, naming the commit.
 
 Hand any build to the workstation the same way: push it to
 katdroid.cachix.org and give its /nix/store path. Anyone can read that cache,
