@@ -12,5 +12,10 @@ A cloud session that reaches such a check pushes its branch and the APK
 alone (`cachix push katdroid "$(nix build --no-link --print-out-paths
 .#test-app)"`), and ends by asking for that run, naming the branch.
 
+Hand any build to the workstation the same way: push it to
+katdroid.cachix.org and give its /nix/store path. Anyone can read that cache,
+so nothing private goes in it: no keys, personal data, or map data that isn't
+ours to share.
+
 After changing the toolchain, fill the cache with `bin/cache-push` from the
 dev shell.
