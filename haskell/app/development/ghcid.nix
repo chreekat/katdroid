@@ -10,7 +10,7 @@
   ghci,
 }:
 let
-  phone = callPackage ./start.nix { };
+  phone = callPackage ../../../base/start.nix { };
   # GHCi for an app of its own, as an app serves one GHCi only: ghcid starts
   # another when one has died or hangs.
   session = buildPackages.writeShellScript "${name}-session" ''

@@ -5,7 +5,7 @@
   runCommand,
   spdx-license-list-data,
   haskellApp,
-  # app/maplibre.nix
+  # ./maplibre.nix
   maplibre,
 }:
 let

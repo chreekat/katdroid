@@ -14,7 +14,7 @@ runCommand "katdroid-answer-jni" { } ''
   cp -r ${haskellLibrary}/licenses $out/assets/licenses
   cp -r ${./java} $out/java
   cp ${haskellLibrary}/lib/*.so $out/lib/arm64-v8a/
-  ${cc}/bin/${cc.targetPrefix}cc -shared -O2 -I${callPackage ../../jni.nix { }} \
+  ${cc}/bin/${cc.targetPrefix}cc -shared -O2 -I${callPackage ../../base/jni.nix { }} \
     -Wl,-soname,libanswer-jni.so -o $out/lib/arm64-v8a/libanswer-jni.so \
     ${./answer.c} -L$out/lib/arm64-v8a -lanswer
 ''

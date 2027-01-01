@@ -12,7 +12,7 @@
   compile,
 }:
 let
-  phone = callPackage ./start.nix { };
+  phone = callPackage ../../../base/start.nix { };
 in
 buildPackages.writeShellScriptBin "${name}-quick" ''
   set -euo pipefail

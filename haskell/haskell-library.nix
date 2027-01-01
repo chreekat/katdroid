@@ -39,7 +39,7 @@ let
       -shared -flink-rts -threaded -no-hs-main -O1 \
       -fexternal-interpreter -pgmi ${callPackage ./run-splices.nix { }} \
       -outputdir build \
-      -optc-I${buildPackages.callPackage ./jni.nix { }} \
+      -optc-I${buildPackages.callPackage ../base/jni.nix { }} \
       -optl-Wl,-soname,lib${name}.so \
       -optl-Wl,--strip-all \
       -o ${output} \

@@ -6,7 +6,7 @@
   stdenv,
   buildPackages,
   android-runtime,
-  # What app/default.nix makes.
+  # What haskell/app/default.nix makes.
   app,
 }:
 let
@@ -16,7 +16,7 @@ buildPackages.runCommand "feedback-loop"
   {
     nativeBuildInputs = [
       buildPackages.aapt
-      (buildPackages.callPackage ../../app/development/ghcid-fork.nix { })
+      (buildPackages.callPackage ../../haskell/app/development/ghcid-fork.nix { })
       buildPackages.procps
       buildPackages.socat
       buildPackages.util-linux

@@ -32,7 +32,7 @@ The first installs a development build beside the app, which runs what adb
 hands it until ghcid has connected, and after that only what ghcid does.
 
 `lib.x86_64-linux.haskellApp` makes both for an app of your own: see
-[app/default.nix](app/default.nix), and [test/gps](test/gps) for an example.
+[haskell/app/default.nix](haskell/app/default.nix), and [test/gps](test/gps) for an example.
 
 Its `release` is signed with a test key that anyone has. Before you give the
 app to someone, sign it with a key of your own, with `sign` of the same app

@@ -16,6 +16,20 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
+      # For what the base layer gives, which GHC must not get into.
+      base = import nixpkgs {
+        inherit system;
+        crossSystem = nixpkgs.lib.systems.examples.aarch64-android;
+        overlays = [
+          self.overlays.base
+          (
+            _: prev:
+            nixpkgs.lib.optionalAttrs prev.stdenv.hostPlatform.isAndroid {
+              haskellPackages = throw "the base layer takes nothing of Haskell";
+            }
+          )
+        ];
+      };
       cross = import nixpkgs {
         inherit system;
         crossSystem = nixpkgs.lib.systems.examples.aarch64-android;
@@ -42,7 +56,7 @@
       };
       apk =
         app:
-        pkgs.callPackage ./app/apk.nix (
+        pkgs.callPackage ./base/apk.nix (
           {
             androidJar = "${self.packages.${system}.android-jar}/android.jar";
             minApiLevel = "30";
@@ -50,42 +64,48 @@
           }
           // app
         );
-      haskellApp = app: cross.callPackage ./app ({ inherit apk; } // app);
+      haskellApp = app: cross.callPackage ./haskell/app ({ inherit apk; } // app);
       gps = import ./test/gps { inherit haskellApp; };
-      maplibre = pkgs.callPackage ./app/maplibre.nix { };
+      maplibre = pkgs.callPackage ./test/map/maplibre.nix { };
       map = pkgs.callPackage ./test/map { inherit haskellApp maplibre; };
       googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
-      overlays.default = import ./overlay.nix;
+      overlays = {
+        # The C compiler and its libc.
+        base = import ./base/overlay.nix;
+        # GHC and packages from Hackage, on top of the base.
+        haskell = import ./haskell/overlay.nix;
+        default = nixpkgs.lib.composeExtensions self.overlays.base self.overlays.haskell;
+      };
 
       lib.${system} = {
-        # Makes an app from its Haskell and Java: see app/default.nix.
+        # Makes an app from its Haskell and Java: see haskell/app/default.nix.
         inherit haskellApp;
-        # For an app with a map: see app/maplibre.nix.
+        # For an app with a map: see test/map/maplibre.nix.
         inherit maplibre;
       };
 
       packages.${system} = {
         # The libc the compiler links against.
-        bionic = cross.bionic;
+        bionic = base.bionic;
         # The C compiler for the phone.
-        cc = cross.stdenv.cc;
+        cc = base.stdenv.cc;
         # A program built with it, to show that it links.
-        hello = cross.hello;
+        hello = base.hello;
         # The GHC that cross-compiles to the phone.
         ghc = cross.haskellPackages.ghc;
         # A Haskell shared library built with it.
-        haskell-library = cross.callPackage ./haskell-library.nix {
+        haskell-library = cross.callPackage ./haskell/haskell-library.nix {
           name = "answer";
           sources = [ ./test/Answer.hs ];
           exports = [ "katdroid_answer" ];
         };
         # What an app is compiled against: the classes of Android's API,
         # empty, and the platform's resources.
-        android-jar = pkgs.callPackage ./android-jar { };
+        android-jar = pkgs.callPackage ./base/android-jar { };
         # What ANDROID_HOME is to point at for Gradle to build an app.
-        android-sdk = pkgs.callPackage ./sdk { androidJar = self.packages.${system}.android-jar; };
+        android-sdk = pkgs.callPackage ./base/sdk { androidJar = self.packages.${system}.android-jar; };
         # An app that shows what the Haskell library answers.
         test-app = apk {
           name = "katdroid-answer";
@@ -99,7 +119,7 @@
           name = "katdroid-c";
           linkFlags = [ "--rename-manifest-package katdroid.c" ];
           source = ./test/app;
-          native = pkgs.callPackage ./test/c { cc = cross.stdenv.cc; };
+          native = pkgs.callPackage ./test/c { cc = base.stdenv.cc; };
         };
         # The same with Kotlin and Compose, built by Gradle.
         gradle-app = pkgs.callPackage ./test/gradle-app {
@@ -139,7 +159,7 @@
           in
           pkgs.runCommand "haskell-packages" { } ''
             ${ghc}/bin/${cross.stdenv.hostPlatform.config}-ghc -Wall -outputdir . -o program \
-              -fexternal-interpreter -pgmi ${cross.callPackage ./run-splices.nix { }} \
+              -fexternal-interpreter -pgmi ${cross.callPackage ./haskell/run-splices.nix { }} \
               -optl-Wl,--dynamic-linker=${cross.android-runtime}/linker64 \
               -optl-Wl,-rpath,${cross.android-runtime} \
               ${./test/Packages.hs}
@@ -235,7 +255,7 @@
                 # The text leaves out a method declared again only to say
                 # more of null than the parent class does, so Kotlin does not
                 # know of it. What would say the contrary is in
-                # android-jar/overrides.txt.
+                # base/android-jar/overrides.txt.
                 ^\+ .* \(inherited\) (parameter [0-9]+ )?@.*(NonNull|Nullable);
                 # Of methods of a deprecated class: using the class warns,
                 # calling them does not.
@@ -245,7 +265,7 @@
               '';
             }
             ''
-              java ${./android-jar/CompareApi.java} \
+              java ${./base/android-jar/CompareApi.java} \
                 ${self.packages.${system}.android-jar}/android.jar ${googleAndroidJar} > differences || true
               grep -v '^ *#' $known > patterns
               if grep -vEf patterns differences; then exit 1; fi

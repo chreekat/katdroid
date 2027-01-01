@@ -15,7 +15,7 @@
   name,
   # Holds AndroidManifest.xml and `java`.
   source,
-  # The Haskell library the app calls, laid out as ../test/jni does.
+  # The native code the app calls, laid out as ../test/jni does.
   native,
   # The app's directory of resources, `res` in other projects.
   appResources ? null,
@@ -44,7 +44,7 @@ let
     hash = "sha256-G2oa4uCIx4ISVsceHl33sNCx5O05e+3neb/hFnVIlaw=";
   };
   # With a key that anyone has.
-  sign = "${lib.getExe apksigner} sign --ks ${../test/test.keystore} --ks-pass pass:katdroid";
+  sign = "${lib.getExe apksigner} sign --ks ${./test.keystore} --ks-pass pass:katdroid";
   # Signs the app anew, with the options of `apksigner sign`:
   # `--ks KEYSTORE --out APP.apk`. The key stays out of the Nix store, which
   # all on the machine can read.

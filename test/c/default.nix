@@ -8,6 +8,6 @@
 runCommand "katdroid-answer-c" { } ''
   mkdir -p $out/lib/arm64-v8a $out/assets
   cp -r ${../jni/java} $out/java
-  ${cc}/bin/${cc.targetPrefix}cc -shared -O2 -I${callPackage ../../jni.nix { }} \
+  ${cc}/bin/${cc.targetPrefix}cc -shared -O2 -I${callPackage ../../base/jni.nix { }} \
     -Wl,-soname,libanswer-jni.so -o $out/lib/arm64-v8a/libanswer-jni.so ${./answer.c}
 ''

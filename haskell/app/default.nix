@@ -12,7 +12,7 @@
   buildPackages,
   callPackage,
   haskellPackages,
-  # apk.nix, but for the arguments that differ from app to app.
+  # ../../base/apk.nix, but for the arguments that differ from app to app.
   apk,
   name,
   # Holds AndroidManifest.xml.
@@ -50,7 +50,7 @@ let
       // arguments
     );
 
-  # Laid out as ../test/jni does.
+  # Laid out as ../../test/jni does.
   native =
     library:
     buildPackages.runCommand "${name}-native" { } ''

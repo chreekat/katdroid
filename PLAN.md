@@ -33,6 +33,9 @@ without AOSP's build system.
   in a public cache.
 - A GHC that cross-compiles to Android on that toolchain.
 - Usable from another flake as an overlay or as packages.
+- The base, a toolchain for apps in any language, stands without Haskell,
+  which is a layer on it.
+- Usable without Nix by who packages it for a distribution.
 
 ## Non-goals
 
@@ -80,7 +83,7 @@ that holds it, as bionic's sysroot is, never by AOSP's build system.
 ### 1. The nixpkgs target builds
 
 1. The C toolchain builds: compiler-rt, libunwind, libc++ for Android.
-   Done; `overlay.nix` holds the repairs.
+   Done; `base/overlay.nix` holds the repairs.
 2. `hello` builds and its ELF header names bionic's linker. Done.
 3. GHC builds. Done.
 4. A Haskell shared library builds and exports a C function. Done:
@@ -97,7 +100,7 @@ Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
 2. Stub `libc.so`, `libm.so`, `libdl.so`, `liblog.so` generated from
    bionic's symbol maps by AOSP's `ndkstubgen`. Done.
 3. Startup objects compiled from bionic's source. Done.
-4. The toolchain and GHC of milestone 1 rebuilt on it. Done: `bionic.nix`
+4. The toolchain and GHC of milestone 1 rebuilt on it. Done: `base/bionic.nix`
    is the libc of everything the flake builds.
 5. The stubs' symbols checked against a reference. Done. Compared once by
    hand with Google's NDK r27 for the same API level, 35: the four
@@ -185,7 +188,7 @@ as well as being called.
    `aeson` and `direct-sqlite` among them. Done: the same check runs a
    program that uses all three, in the emulator.
 3. Haskell calls Android's API through JNI, and Android calls back into
-   Haskell. Done: `app/haskell/JNI.hs`, which step 4's app uses on the phone.
+   Haskell. Done: `haskell/app/haskell/JNI.hs`, which step 4's app uses on the phone.
 4. An app keeps data in SQLite and shows a GPS position, both from Haskell.
    Done: `bin/phone-check` saw `.#gps-app` show positions on the phone and
    find them again after a restart. They came from Android's network and
@@ -208,7 +211,7 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
 
 1. An app's Haskell is the same source for a release, compiled, and for
    development, interpreted; what must be compiled in both, as GHC's
-   interpreter cannot export functions, is katdroid's. Done: `app/`, which
+   interpreter cannot export functions, is katdroid's. Done: `haskell/app/`, which
    the GPS app of milestone 5 is made with.
 2. After a save, ghcid has the new code run in the development build. Done:
    the check `feedback-loop` edits an app that uses SQLite and Template
@@ -245,7 +248,7 @@ Demo: `nix run .#gps-ghcid test/gps/haskell`, then save an edit.
 chartta draws a MapLibre map in a style it carries itself, letters
 included. It has an icon and a theme for day and night. A service in the
 foreground, with a notification, follows the phone's position while the
-activity is gone. So an app made with `app/` needs more than one activity's
+activity is gone. So an app made with `haskell/app/` needs more than one activity's
 Haskell and a manifest.
 
 1. An app has resources, assets and Android libraries (.aar) of its own.
@@ -366,3 +369,34 @@ For chartta's plan:
   signed so.
 - Threads that Haskell starts must end before ghcid's new code takes over,
   and what is to outlast that must be saved, as in SQLite.
+
+### 8. The base stands alone
+
+`base/` holds what an app in any language needs, `haskell/` what Haskell
+adds. They meet in a directory that any language can make: `lib`, the
+libraries as an APK has them, `java`, the classes that call them, and
+`assets`, the licenses of what they contain.
+
+1. An app with Java and C, and no Haskell, builds: `.#c-app`. What the base
+   gives is taken from packages in which all of Haskell's is an error, so
+   that none of it can get in. To do: `bin/phone-check` with this app.
+2. The files are in `base/` and `haskell/`, and the overlay is two. Done: all
+   packages and checks but two have the same output paths as before.
+   Those two, `.#gradle-app` and `android-api`, hold a path that changed in
+   their text, and build.
+3. The base's steps are scripts that take their sources, tools and output
+   directory as arguments, and Nix calls them. What they are made from is one
+   list, of repository, tag, hash and license.
+4. The base builds in a container without Nix, by a distribution's own clang
+   and JDK.
+5. `androidApp` makes an APK for another flake. Native code is optional, and
+   the oldest Android that the app runs on is said once: native code that
+   needs a newer one does not build.
+6. `haskellLibrary` makes a library for any app, Gradle's too, and
+   `haskellApp` is made from it and `androidApp`. MapLibre's parts go to who
+   uses them.
+7. `JNI` and `Application` are a Cabal package. Their C stays in the app's
+   library: GHCi would load another copy, which Java has not initialized. So
+   try that first.
+
+Demo: an app without Haskell, made with the base in a Debian container.
