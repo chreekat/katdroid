@@ -13,9 +13,12 @@
 }:
 let
   apiLevel = "36";
-  # The version the plugin asks for unless a project names another. An app
-  # compiled for this API level builds with them whatever they are.
-  buildToolsVersion = "36.0.0";
+  # Each version of the plugin asks for one of its own unless a project names
+  # another. They are the same tools under each.
+  buildToolsVersions = [
+    "35.0.0"
+    "36.0.0"
+  ];
 
   # How the plugin knows a package. It would write this file itself for a
   # package that lacks it, which it cannot in the Nix store.
@@ -58,12 +61,14 @@ let
             <layoutlib api="15"/>
           </type-details>'';
   };
-  buildTools = package {
-    path = "build-tools;${buildToolsVersion}";
-    name = "Build tools";
-    version = buildToolsVersion;
-    details = ''<type-details xsi:type="generic:genericDetailsType"/>'';
-  };
+  buildTools =
+    version:
+    package {
+      path = "build-tools;${version}";
+      name = "Build tools";
+      inherit version;
+      details = ''<type-details xsi:type="generic:genericDetailsType"/>'';
+    };
   # The plugin wants these too, if only to say that they are missing.
   platformTools = package {
     path = "platform-tools";
@@ -109,26 +114,42 @@ runCommand "android-sdk"
     cp ${platform} $platform/package.xml
     ln -s ${androidJar}/android.jar $platform
     cp -r --no-preserve=mode ${androidJar.coreStubs} core
+    # javac finds a package that the module java.base has nowhere else, so what
+    # apps and libraries have classes of in the same package is not for it:
+    # AndroidX's annotations, and Android's own.
+    rm -r core/androidx core/android/annotation
+    classes() { find . -name '*.class' | LC_ALL=C sort; }
+    (cd core && classes) > core-classes
+    sed 's#/[^/]*$##' core-classes | uniq | LC_ALL=C sort -u > core-packages
+    (cd ${androidJar.stubs} && classes) | LC_ALL=C comm -13 core-classes - \
+      | sed 's#/[^/]*$##' | LC_ALL=C sort -u | LC_ALL=C comm -12 - core-packages > split
+    if [ -s split ]; then
+      echo "apps would not find all of these packages:" >&2
+      cat split >&2
+      exit 1
+    fi
     jar core $platform/core-for-system-modules.jar
     cat > $platform/build.prop <<END
     ro.build.version.sdk=${apiLevel}
     ro.build.version.codename=REL
     END
 
-    tools=$out/build-tools/${buildToolsVersion}
-    mkdir -p $tools
-    cp ${buildTools} $tools/package.xml
-    echo Pkg.Revision=${buildToolsVersion} > $tools/source.properties
-    ln -s ${lib.getExe' aapt "aapt2"} $tools
-    for tool in ${toString absent}; do
-      install -m 755 ${absentTool} $tools/$tool
-    done
     mkdir lambda
     javac -proc:none -nowarn -Xlint:-options -source 8 -target 8 -d lambda \
       -bootclasspath ${androidJar.coreStubs} \
       $(find ${androidJar.lambdaStubs} -name '*.java')
-    jar lambda $tools/core-lambda-stubs.jar
-
+    jar lambda $PWD/core-lambda-stubs.jar
+    ${lib.concatMapStrings (version: ''
+      tools=$out/build-tools/${version}
+      mkdir -p $tools
+      cp ${buildTools version} $tools/package.xml
+      echo Pkg.Revision=${version} > $tools/source.properties
+      ln -s ${lib.getExe' aapt "aapt2"} $tools
+      for tool in ${toString absent}; do
+        install -m 755 ${absentTool} $tools/$tool
+      done
+      cp core-lambda-stubs.jar $tools
+    '') buildToolsVersions}
     mkdir $out/platform-tools
     cp ${platformTools} $out/platform-tools/package.xml
     echo Pkg.Revision=${lib.versions.pad 3 android-tools.version} > $out/platform-tools/source.properties

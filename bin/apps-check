@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Installs other people's apps, built with our SDK directory, on the phone adb
+# sees, and checks that each still runs 10 s after it is started. Run from the
+# dev shell, with the phone unlocked. Leaves a screenshot of each. An app that
+# the phone has from elsewhere is left alone, and fails here.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid
+mkdir -p "$screenshots"
+
+# Flake output $1, whose package is $2.
+check() {
+    local apk activity pid
+    apk=$(nix build --accept-flake-config --no-link --print-out-paths "path:.#$1") || return
+    timeout 180 adb install -r "$apk" || return
+    activity=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$2" | tail -1)
+    adb shell am start -S -W -n "$activity" || return
+    pid=$(adb shell pidof "$2") || { adb logcat -d -b crash | tail -30; return 1; }
+    sleep 10
+    adb exec-out screencap -p > "$screenshots/$1.png" || return
+    echo "screenshot: $screenshots/$1.png"
+    if [ "$(adb shell pidof "$2")" != "$pid" ]; then
+        adb logcat -d -b crash | tail -30
+        return 1
+    fi
+}
+
+failed=()
+check antennapod de.danoeh.antennapod || failed+=(antennapod)
+check tusky com.keylesspalace.tusky || failed+=(tusky)
+
+[ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
+echo "all apps run"

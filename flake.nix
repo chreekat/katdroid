@@ -50,6 +50,8 @@
           }
           // app
         );
+      # Other people's, for trying the SDK directory on.
+      apps = pkgs.callPackage ./test/apps { androidSdk = self.packages.${system}.android-sdk; };
       haskellApp = app: cross.callPackage ./haskell/app ({ inherit apk; } // app);
       gps = import ./test/gps { inherit haskellApp; };
       maplibre = pkgs.callPackage ./test/map/maplibre.nix { };
@@ -111,6 +113,7 @@
           androidSdk = self.packages.${system}.android-sdk;
           inherit answer;
         };
+        inherit (apps) antennapod tusky;
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.
         gps-app = gps.release;
