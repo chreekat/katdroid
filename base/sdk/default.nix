@@ -5,7 +5,9 @@
   runCommand,
   writeText,
   writeShellScript,
+  callPackage,
   jdk_headless,
+  jdk25_headless,
   zip,
   aapt,
   android-tools,
@@ -77,11 +79,12 @@ let
     details = ''<type-details xsi:type="generic:genericDetailsType"/>'';
   };
 
+  aidl = callPackage ./aidl.nix { };
+
   # The plugin takes the build tools for broken unless these are there, and
   # does without them: it has aapt2 from Maven, and aligns an APK itself.
   absent = [
     "aapt"
-    "aidl"
     "dexdump"
     "split-select"
     "zipalign"
@@ -113,6 +116,7 @@ runCommand "android-sdk"
     mkdir -p $platform
     cp ${platform} $platform/package.xml
     ln -s ${androidJar}/android.jar $platform
+    ${lib.getExe' jdk25_headless "java"} ${./Parcelables.java} ${androidJar.stubs} > $platform/framework.aidl
     cp -r --no-preserve=mode ${androidJar.coreStubs} core
     # javac finds a package that the module java.base has nowhere else, so what
     # apps and libraries have classes of in the same package is not for it:
@@ -144,7 +148,7 @@ runCommand "android-sdk"
       mkdir -p $tools
       cp ${buildTools version} $tools/package.xml
       echo Pkg.Revision=${version} > $tools/source.properties
-      ln -s ${lib.getExe' aapt "aapt2"} $tools
+      ln -s ${lib.getExe' aapt "aapt2"} ${lib.getExe aidl} $tools
       for tool in ${toString absent}; do
         install -m 755 ${absentTool} $tools/$tool
       done
