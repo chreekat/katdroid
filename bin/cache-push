@@ -5,7 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Never a check: some compare with Google's SDK.
 outputs=(bionic cc hello ghc haskell-library android-jar android-sdk test-app c-app gps-app gps-ghcid gps-quick map-app map-ghcid connect)
 installables=("${outputs[@]/#/path:.#}")
 

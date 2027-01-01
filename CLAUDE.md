@@ -4,9 +4,11 @@ PLAN.md is the plan and the record of where it stands. Take the next step
 that is not done, and mark it done there once its check has passed: a step
 is done when its check passed, not when it builds.
 
-Most checks run anywhere Nix does: builds, `nix flake check`, comparisons
-with Google's SDK (`google` in flake.nix, never cached). A check on the
-phone needs the workstation the phone is plugged into, where
+Never use Google's SDK or NDK, not even to compare with: see Design in
+PLAN.md.
+
+Most checks run anywhere Nix does: builds and `nix flake check`. A check on
+the phone needs the workstation the phone is plugged into, where
 `nix develop -c bin/phone-check` runs the test app and checks its answer.
 A cloud session that reaches such a check pushes its branch and the APK
 alone (`cachix push katdroid "$(nix build --no-link --print-out-paths

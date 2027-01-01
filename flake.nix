@@ -35,20 +35,6 @@
         crossSystem = nixpkgs.lib.systems.examples.aarch64-android;
         overlays = [ self.overlays.default ];
       };
-      # Google's, under a license that forbids passing it on: for comparing
-      # with, and never for bin/cache-push.
-      google =
-        (import nixpkgs {
-          inherit system;
-          config.allowUnfree = true;
-          config.android_sdk.accept_license = true;
-        }).androidenv.composeAndroidPackages
-          {
-            platformVersions = [ "36" ];
-            includeNDK = false;
-            includeEmulator = false;
-            includeSystemImages = false;
-          };
       # The Haskell library as the test apps carry it.
       answer = pkgs.callPackage ./test/jni {
         cc = cross.stdenv.cc;
@@ -68,7 +54,6 @@
       gps = import ./test/gps { inherit haskellApp; };
       maplibre = pkgs.callPackage ./test/map/maplibre.nix { };
       map = pkgs.callPackage ./test/map { inherit haskellApp maplibre; };
-      googleAndroidJar = "${builtins.head google.platforms}/libexec/android-sdk/platforms/android-36/android.jar";
     in
     {
       overlays = {
@@ -236,77 +221,6 @@
             done
             touch $out
           '';
-
-        # An app can call on our android.jar as on Google's, but for the
-        # differences listed here, which the text of the API does not tell of.
-        android-api =
-          pkgs.runCommand "android-api"
-            {
-              nativeBuildInputs = [ pkgs.jdk25_headless ];
-              known = pkgs.writeText "known-differences" ''
-                # For Android's own view inspector, which looks on the phone.
-                @Landroid/view/ViewDebug\$
-                # These override methods that the parent class hides from
-                # apps, and the text leaves them out.
-                ^\+ android/net/.*NetworkSpecifier (canBeSatisfiedBy|redact)\(
-                # Google's say that null has been possible only recently,
-                # which makes it a warning in Kotlin and not an error.
-                ^. android/media/MediaCodecInfo\$CodecCapabilities get(Audio|Encoder|Video)Capabilities\(.*Nullable;
-                # The text leaves out a method declared again only to say
-                # more of null than the parent class does, so Kotlin does not
-                # know of it. What would say the contrary is in
-                # base/android-jar/overrides.txt.
-                ^\+ .* \(inherited\) (parameter [0-9]+ )?@.*(NonNull|Nullable);
-                # Of methods of a deprecated class: using the class warns,
-                # calling them does not.
-                ^\+ .* \(inherited\) (deprecated|@Ljava/lang/Deprecated;)
-                # A subclass that lacks the method compiles.
-                ^\+ java/util/AbstractSequentialList listIterator\(I\).* \(inherited\) abstract$
-              '';
-            }
-            ''
-              java ${./base/android-jar/CompareApi.java} \
-                ${self.packages.${system}.android-jar}/android.jar ${googleAndroidJar} > differences || true
-              grep -v '^ *#' $known > patterns
-              if grep -vEf patterns differences; then exit 1; fi
-              [ -s differences ]
-              touch $out
-            '';
-
-        # The resources are Google's: the same names, ids, visibility, values
-        # and files, but for what is in one language. Ours has the pseudo-language
-        # en-XC and some more countries, and words 38 translations otherwise.
-        android-resources =
-          pkgs.runCommand "android-resources"
-            {
-              nativeBuildInputs = [
-                pkgs.aapt
-                pkgs.unzip
-              ];
-            }
-            ''
-                  contents() {
-                    aapt2 dump resources "$1" | awk '
-                      /^ *(type|resource) / { translation = 0 }
-                      /^ *\([^)]*\) / {
-                        translation = 0
-                        split(substr($1, 2, length($1) - 2), parts, "-")
-                        for (i in parts)
-                          if (parts[i] ~ /^[a-z][a-z][a-z]?$/ && parts[i] != "car") translation = 1
-                      }
-                      !translation
-                    '
-                    # The checksum and name of each file.
-                    unzip -v "$1" \
-                      | awk '$8 ~ /^(res|assets)\/.*[^\/]$/ && $8 !~ /^res\/raw-rm\// { print $7, $8 }' \
-                      | LC_ALL=C sort
-                  }
-                  contents ${self.packages.${system}.android-jar}/android.jar > ours
-                  contents ${googleAndroidJar} > theirs
-                  [ $(grep -c '^ *resource ' theirs) -gt 10000 ]
-                  diff ours theirs
-              touch $out
-            '';
       };
 
       devShells.${system}.default = pkgs.mkShell {

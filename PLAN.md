@@ -66,6 +66,10 @@ whole of its interface: what is built on it, the Haskell layer in `haskell/`
 included, uses it as it would Google's. Building and signing an APK, running
 it, and the licenses an app shows are for whoever uses the base.
 
+Nothing of Google's SDK is used, to compare with either: section 3.2 of its
+license forbids using it "to develop another SDK". What shows that ours is
+right is that apps build with it and run.
+
 The Java side (milestones 3 and 4) has nothing in nixpkgs to repair, so it
 is new derivations. Each piece is built straight from the AOSP repository
 that holds it, as bionic's sysroot is, never by AOSP's build system.
@@ -139,17 +143,12 @@ The test app is built without Gradle (aapt2, `javac`, d8, a signer), so
 that this milestone needs no SDK directory and no Maven mirror in Nix.
 
 1. A test app: one activity that shows what `katdroid_answer` returns,
-   built in Nix against Google's `android.jar`, which stays out of the
-   cache. Done: `.#test-app` runs on the same phone and shows
+   built in Nix. Done: `.#test-app` runs on the same phone and shows
    `katdroid_answer(0) = 42`.
-2. Stub classes from the API text. Done. The check `android-api` in
-   `nix flake check` compares every class and member with Google's jar for
-   the same API level, and says where ours falls short.
+2. Stub classes from the API text. Done.
 3. The platform's resources, compiled and added to the jar. Done:
-   `.#android-jar`. The check `android-resources` compares names, ids,
-   default values and files with Google's.
+   `.#android-jar`.
 4. The test app builds against our jar alone, and runs on the phone. Done:
-   it builds to the same bytes as against Google's jar, and
    `bin/phone-check` saw it show `katdroid_answer(0) = 42` on the Pixel 6a.
 
 The text is taken from `android-16.0.0_r2`, the release that is API level
