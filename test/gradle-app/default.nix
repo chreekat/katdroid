@@ -17,6 +17,11 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   name = "katdroid-compose.apk";
+  # The second is what the Play Store takes of a new app.
+  outputs = [
+    "out"
+    "bundle"
+  ];
   src = ./.;
   nativeBuildInputs = [ gradle ];
   # Everything Gradle fetches. To write it anew:
@@ -38,9 +43,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     cp ${../../haskell/test.keystore} test.keystore
     export ANDROID_USER_HOME=$TMPDIR/android
   '';
-  gradleBuildTask = ":app:assembleRelease";
+  gradleBuildTask = [
+    ":app:assembleRelease"
+    ":app:bundleRelease"
+  ];
   gradleUpdateTask = finalAttrs.gradleBuildTask;
   installPhase = ''
     cp app/build/outputs/apk/release/app-release.apk $out
+    cp app/build/outputs/bundle/release/app-release.aab $bundle
   '';
 })

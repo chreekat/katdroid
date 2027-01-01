@@ -113,6 +113,24 @@
           androidSdk = self.packages.${system}.android-sdk;
           inherit answer;
         };
+        # An APK as the Play Store makes one of the bundle, but for all phones.
+        bundled-app =
+          pkgs.runCommand "katdroid-bundled.apk"
+            {
+              nativeBuildInputs = [
+                pkgs.bundletool
+                pkgs.unzip
+              ];
+            }
+            ''
+              bundle=${self.packages.${system}.gradle-app.bundle}
+              bundletool validate --bundle=$bundle
+              bundletool dump config --bundle=$bundle | grep PAGE_ALIGNMENT_16K
+              bundletool build-apks --bundle=$bundle --output=app.apks --mode=universal \
+                --aapt2=${pkgs.lib.getExe' pkgs.aapt "aapt2"} \
+                --ks=${./haskell/test.keystore} --ks-pass=pass:katdroid --ks-key-alias=test
+              unzip -p app.apks universal.apk > $out
+            '';
         inherit (apps) antennapod tusky;
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.

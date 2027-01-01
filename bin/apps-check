@@ -29,6 +29,6 @@ check() {
 failed=()
 check antennapod de.danoeh.antennapod || failed+=(antennapod)
 check tusky com.keylesspalace.tusky || failed+=(tusky)
-
+check bundled-app katdroid.compose || failed+=(bundled-app)
 [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
 echo "all apps run"

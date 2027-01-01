@@ -388,11 +388,14 @@ with our directories in place of Google's, show what is missing.
 2. The base holds no APK builder and nothing that drives a phone: those are
    in `haskell/`, for who builds without Gradle. Done.
 3. AntennaPod (Java) and Tusky (Kotlin) build with the SDK alone, and start
-   on a phone.
+   on a phone. They build: `.#antennapod` and `.#tusky`. To do:
+   `bin/apps-check`, which starts them.
 4. An app goes on the Play Store, which takes new apps as a bundle (.aab):
    `.#gradle-app` makes one with our SDK, and the builder in `haskell/`
    makes one with `bundletool`. Each yields an APK that runs on a phone, and
-   Play takes an upload of each.
+   Play takes an upload of each. Gradle makes its own, and `bundletool` an
+   APK of that, `.#bundled-app`. To do: that APK on a phone, which
+   `bin/apps-check` tries, the builder in `haskell/`, and the uploads.
 5. aidl: an app with an `.aidl` file builds, then Thunderbird.
 
 Demo: AntennaPod on a phone, built with nothing of Google's SDK.

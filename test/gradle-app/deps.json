@@ -684,12 +684,6 @@
    "module": "sha256-kEqnNKZe+SGPZXevs1XXuujfcLgl1gPBqgZiTXshc7c=",
    "pom": "sha256-1iz38quYx2tjOcqyzFtVi6ll3HrbnPeeoqFK554/Yrg="
   },
-  "dl/android/maven2/com/android/tools/build#aapt2/9.5.3-16666295": {
-   "pom": "sha256-lpyFAkNQV+TlWr8MMd6K4ukVcZhG5DsHNs4+jrYJkGI="
-  },
-  "dl/android/maven2/com/android/tools/build#aapt2/9.5.3-16666295/linux": {
-   "jar": "sha256-+hAUyxQxYi0pLvVbqHDnWILqGZh77FQWmLkS9Eai0I8="
-  },
   "dl/android/maven2/com/android/tools/build#aaptcompiler/9.5.3": {
    "jar": "sha256-A5lt82CC8Q8cce5X/XU9RZNbyTUuYpUpS0cq3v/rNcg=",
    "module": "sha256-63N+/+YEoO56bJJaOUtVrDZZFZR+GMpgbYVdcs0tzfQ=",

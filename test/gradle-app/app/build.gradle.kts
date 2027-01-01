@@ -27,7 +27,10 @@ android {
 
     // The list of dependencies in the signature is encrypted for Google Play,
     // otherwise in each build.
-    dependenciesInfo { includeInApk = false }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     buildTypes {
         release {
