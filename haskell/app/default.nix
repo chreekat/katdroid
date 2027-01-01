@@ -12,7 +12,7 @@
   buildPackages,
   callPackage,
   haskellPackages,
-  # ../../base/apk.nix, but for the arguments that differ from app to app.
+  # ../apk.nix, but for the arguments that differ from app to app.
   apk,
   name,
   # Holds AndroidManifest.xml.
