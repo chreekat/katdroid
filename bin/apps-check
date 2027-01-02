@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installs other people's apps, built with our SDK directory, on the phone adb
-# sees, and checks that each still runs 10 s after it is started. Run from the
-# dev shell, with the phone unlocked. Leaves a screenshot of each. An app that
-# the phone has from elsewhere is left alone, and fails here.
+# Installs other people's apps, built with our SDK and NDK directories, on the
+# phone adb sees, and checks that each still runs 10 s after it is started. Run
+# from the dev shell, with the phone unlocked. Leaves a screenshot of each. An
+# app that the phone has from elsewhere is left alone, and fails here.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,6 +32,7 @@ failed=()
 check antennapod de.danoeh.antennapod || failed+=(antennapod)
 check tusky com.keylesspalace.tusky || failed+=(tusky)
 check k9 com.fsck.k9 || failed+=(k9)
+check termux com.termux || failed+=(termux)
 check bundled-app readydroid.compose || failed+=(bundled-app)
 check bundled-gps-app readydroid.gps || failed+=(bundled-gps-app)
 [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
