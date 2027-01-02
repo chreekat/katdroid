@@ -1,0 +1,49 @@
+-- a service starts the app, with no activity
+in the foreground
+started
+service created
+-- Haskell calls Java
+24 ways tried
+-- an activity comes and goes
+activity created
+activity shown
+activity resumed
+activity paused
+activity hidden
+activity shown
+activity resumed
+-- Haskell is told and asked
+told
+true
+false
+-- what Haskell throws ends nothing
+failed: thrown by Haskell
+failed: JavaException "null for a string"
+false
+still there
+-- another thread tells, and the main thread hears
+told
+from another thread
+-- a thread of Haskell's hands work to the main thread
+from a thread
+from a bound thread
+-- new code takes over
+activity created
+by a listener
+true
+ended
+started
+service created
+activity created
+activity shown
+activity resumed
+activity created
+false
+by a new listener
+-- all is destroyed
+activity destroyed
+activity paused
+activity hidden
+activity destroyed
+service destroyed
+-- the end

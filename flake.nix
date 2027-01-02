@@ -67,6 +67,18 @@
               --ks=${./haskell/test.keystore} --ks-pass=pass:katdroid --ks-key-alias=test
             unzip -p app.apks universal.apk > $out
           '';
+      # What bin/haskell-check needs: nixpkgs' own, for this machine.
+      haskellLayerTools = [
+        pkgs.haskellPackages.ghc
+        pkgs.jdk_headless
+      ];
+      onlyHaskellLayer = pkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = pkgs.lib.fileset.unions [
+          ./haskell/app
+          ./test/jvm
+        ];
+      };
       # Other people's, for trying the SDK directory on.
       apps = pkgs.callPackage ./test/apps { androidSdk = self.packages.${system}.android-sdk; };
       haskellApp = app: cross.callPackage ./haskell/app ({ inherit apk; } // app);
@@ -157,6 +169,19 @@
       };
 
       checks.${system} = {
+        # The Haskell layer on its own, with nothing of the base: see
+        # bin/haskell-check.
+        haskell-layer = pkgs.runCommand "haskell-layer" { nativeBuildInputs = haskellLayerTools; } ''
+          bash ${onlyHaskellLayer}/test/jvm/run.sh ${onlyHaskellLayer} work
+          touch $out
+        '';
+
+        # What the base's C compiler makes runs, in an emulator.
+        native = base.callPackage ./test/native { };
+
+        # An SDK directory has what it takes to compile an app.
+        sdk = pkgs.callPackage ./test/sdk { androidSdk = self.packages.${system}.android-sdk; };
+
         # Packages from Hackage build, and run in an emulator with Android's
         # real libc.
         haskell-packages =
@@ -283,16 +308,20 @@
           '';
       };
 
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          # For bin/cache-push
-          pkgs.cachix
-          # For bin/maven-lock
-          pkgs.jq
-          pkgs.maven
-          # For bin/phone-check
-          pkgs.android-tools
-        ];
+      devShells.${system} = {
+        default = pkgs.mkShell {
+          packages = [
+            # For bin/cache-push
+            pkgs.cachix
+            # For bin/maven-lock
+            pkgs.jq
+            pkgs.maven
+            # For bin/phone-check
+            pkgs.android-tools
+          ];
+        };
+        # For bin/haskell-check
+        haskell = pkgs.mkShellNoCC { packages = haskellLayerTools; };
       };
     };
 }

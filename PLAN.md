@@ -70,6 +70,14 @@ Nothing of Google's SDK is used, to compare with either: section 3.2 of its
 license forbids using it "to develop another SDK". What shows that ours is
 right is that apps build with it and run.
 
+Each layer is checked without the other and without a phone.
+`bin/base-check` builds from a copy of the sources that lacks `haskell/`. It
+runs C for the phone in an emulator, and compiles an app with the SDK
+directory as Gradle would. `bin/haskell-check` has nothing of the base: it
+runs the layer's Haskell, C and Java on this machine's Java VM, with
+stand-ins for what they take of Android's classes. What is left for a phone
+is what only Android shows.
+
 The Java side (milestones 3 and 4) has nothing in nixpkgs to repair, so it
 is new derivations. Each piece is built straight from the AOSP repository
 that holds it, as bionic's sysroot is, never by AOSP's build system.
@@ -402,6 +410,11 @@ with our directories in place of Google's, show what is missing.
    second.
 6. API 37, which K-9 Mail is compiled against from 24.0 on, as other apps
    will be: a second platform in the SDK directory.
+7. The base is checked alone, in seconds where it can be. Done:
+   `bin/base-check`, and the checks `native` and `sdk`. After an edit to the
+   SDK directory it takes 5 s, to `android.jar` 20 s, and to bionic, which
+   has the compiler's own libraries built anew, 90 s. C++ is to join with
+   milestone 9.
 
 Demo: AntennaPod on a phone, built with nothing of Google's SDK.
 
@@ -422,7 +435,10 @@ Demo: Organic Maps on a phone.
 ### 10. Haskell on the two directories
 
 1. Haskell's calls to Java are tested on an ordinary Java VM, in seconds and
-   without a phone.
+   without a phone. Done: `bin/haskell-check`, and the check `haskell-layer`,
+   which also have Java tell Haskell of activities, a service and new code.
+   They take 2 s after an edit. A Java VM does not mind a thread that ends
+   while Java still knows it, as Android does, so that is step 4's to show.
 2. GHC takes its C compiler and libraries from the NDK directory. The least
    certain step: nixpkgs builds GHC with a C compiler that it wraps itself.
 3. `haskellLibrary` makes a library for any app, Gradle's too: SimpleX

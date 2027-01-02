@@ -80,7 +80,7 @@ let
       gradleBuildTask = ":${module}:assemble${variant}";
       gradleUpdateTask = finalAttrs.gradleBuildTask;
       installPhase = ''
-        apksigner sign --ks ${../../haskell/test.keystore} --ks-pass pass:katdroid \
+        apksigner sign --ks ${../test.keystore} --ks-pass pass:katdroid \
           --out $out $(find ${module}/build/outputs/apk -name '*.apk')
       '';
     });

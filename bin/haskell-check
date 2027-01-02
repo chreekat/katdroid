@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Checks the Haskell layer without the base layer and without a phone: its
+# Haskell, C and Java run on this machine's Java VM. Run from its dev shell:
+# `nix develop .#haskell -c bin/haskell-check`. What was compiled is kept, so
+# the next run is sooner.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+bash test/jvm/run.sh . "${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/haskell-check"
+echo "passed: the Haskell layer, on a Java VM"

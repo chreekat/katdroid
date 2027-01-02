@@ -26,7 +26,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # The aapt2 that the plugin fetches is linked for other systems than Nix's.
   gradleFlags = [ "-Pandroid.aapt2FromMavenOverride=${lib.getExe' aapt "aapt2"}" ];
   postPatch = ''
-    cp ${../../haskell/test.keystore} test.keystore
+    cp ${../test.keystore} test.keystore
     export ANDROID_USER_HOME=$TMPDIR/android
   '';
   gradleBuildTask = "assembleRelease";

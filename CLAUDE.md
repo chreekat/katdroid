@@ -9,6 +9,10 @@ Work goes straight to main, with no pull request to wait for.
 Never use Google's SDK or NDK, not even to compare with: see Design in
 PLAN.md.
 
+After an edit, check its layer first: `bin/base-check` for `base/`, and
+`nix develop .#haskell -c bin/haskell-check` for `haskell/app/`. Each takes
+seconds, and needs neither the other layer nor a phone.
+
 Most checks run anywhere Nix does: builds and `nix flake check`. A check on
 the phone needs the workstation the phone is plugged into, where
 `nix develop -c bin/phone-check` runs the test app and checks its answer.
