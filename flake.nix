@@ -174,6 +174,7 @@
           tusky
           k9
           termux
+          organicmaps
           ;
         # An app that does all in Haskell: it shows where the phone is and
         # keeps that in SQLite.

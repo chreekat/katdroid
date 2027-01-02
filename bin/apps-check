@@ -33,6 +33,7 @@ check antennapod de.danoeh.antennapod || failed+=(antennapod)
 check tusky com.keylesspalace.tusky || failed+=(tusky)
 check k9 com.fsck.k9 || failed+=(k9)
 check termux com.termux || failed+=(termux)
+check organicmaps app.organicmaps || failed+=(organicmaps)
 check bundled-app readydroid.compose || failed+=(bundled-app)
 check bundled-gps-app readydroid.gps || failed+=(bundled-gps-app)
 [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }

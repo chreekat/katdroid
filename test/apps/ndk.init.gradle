@@ -1,0 +1,12 @@
+// Has each of a project's modules use our NDK directory, whichever version of
+// Google's it names.
+allprojects {
+    ["com.android.application", "com.android.library"].each { id ->
+        plugins.withId(id) {
+            extensions.getByName("androidComponents").finalizeDsl({ android ->
+                android.ndkVersion = "@ndkVersion@"
+                android.ndkPath = "@ndk@"
+            } as Action)
+        }
+    }
+}
