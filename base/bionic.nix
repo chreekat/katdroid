@@ -45,6 +45,60 @@ let
   };
 
   prefix = clang.targetPrefix;
+
+  # A library to link against for each symbol map, in the directory out.
+  stubs =
+    {
+      libraries,
+      apiLevel,
+      out,
+      clang,
+    }:
+    lib.concatStrings (
+      lib.mapAttrsToList (name: symbols: ''
+        PYTHONPATH=${soong}/cc python3 -c 'import ndkstubgen; ndkstubgen.main()' \
+          --arch arm64 --api ${apiLevel} --api-map api-levels.json \
+          ${symbols} ${name}.c ${name}.map ${name}.symbols
+        ${clang} -shared -nostdlib -fno-builtin \
+          -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -Wno-invalid-noreturn \
+          -Wl,--version-script=${name}.map -Wl,-soname,${name}.so \
+          -o ${out}/${name}.so ${name}.c
+      '') libraries
+    );
+
+  # The cc_object modules under "crt" in bionic/libc/Android.bp, in the
+  # directory out.
+  startupObjects =
+    {
+      apiLevel,
+      out,
+      headers,
+      clang,
+      ld,
+    }:
+    let
+      source = "${bionic}/libc/arch-common/bionic";
+      compile = "${clang} -c -O2 -fPIC -isystem ${headers} -I${bionic}/libc/bionic -I${bionic}/libc/private -I${bionic}/libc -Wno-gcc-compat -Wall -Werror";
+    in
+    ''
+      ${compile} -DPLATFORM_SDK_VERSION=${apiLevel} ${source}/crtbrand.S -o crtbrand.o
+      ${compile} ${source}/crtbegin.c -o crtbegin.o
+      ${compile} -DCRTBEGIN_STATIC ${source}/crtbegin.c -o crtbegin_static.o
+      ${compile} ${source}/crtbegin_so.c -o crtbegin_so.o
+      ${ld} -r -o ${out}/crtbegin_dynamic.o crtbegin.o crtbrand.o
+      ${ld} -r -o ${out}/crtbegin_static.o crtbegin_static.o crtbrand.o
+      ${ld} -r -o ${out}/crtbegin_so.o crtbegin_so.o crtbrand.o
+      ${compile} ${source}/crtend.S -o ${out}/crtend_android.o
+      ${compile} ${source}/crtend_so.S -o ${out}/crtend_so.o
+      ${compile} ${source}/crt_pad_segment.S -o ${out}/crt_pad_segment.o
+    '';
+
+  # Where this derivation puts its own.
+  ours = {
+    inherit apiLevel;
+    out = "$out/lib";
+    clang = "${prefix}clang";
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "bionic";
@@ -77,36 +131,14 @@ stdenvNoCC.mkDerivation {
     cp ${logging}/liblog/include/android/log.h $dev/include/android/
   '';
 
-  buildStubs = lib.concatStrings (
-    lib.mapAttrsToList (name: symbols: ''
-      PYTHONPATH=${soong}/cc python3 -c 'import ndkstubgen; ndkstubgen.main()' \
-        --arch arm64 --api ${apiLevel} --api-map api-levels.json \
-        ${symbols} ${name}.c ${name}.map ${name}.symbols
-      ${prefix}clang -shared -nostdlib -fno-builtin \
-        -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -Wno-invalid-noreturn \
-        -Wl,--version-script=${name}.map -Wl,-soname,${name}.so \
-        -o $out/lib/${name}.so ${name}.c
-    '') libraries
+  buildStubs = stubs (ours // { inherit libraries; });
+  buildStartupObjects = startupObjects (
+    ours
+    // {
+      headers = "$dev/include";
+      ld = "${prefix}ld";
+    }
   );
-
-  # The cc_object modules under "crt" in bionic/libc/Android.bp.
-  buildStartupObjects =
-    let
-      source = "${bionic}/libc/arch-common/bionic";
-      compile = "${prefix}clang -c -O2 -fPIC -isystem $dev/include -I${bionic}/libc/bionic -I${bionic}/libc/private -I${bionic}/libc -Wno-gcc-compat -Wall -Werror";
-    in
-    ''
-      ${compile} -DPLATFORM_SDK_VERSION=${apiLevel} ${source}/crtbrand.S -o crtbrand.o
-      ${compile} ${source}/crtbegin.c -o crtbegin.o
-      ${compile} -DCRTBEGIN_STATIC ${source}/crtbegin.c -o crtbegin_static.o
-      ${compile} ${source}/crtbegin_so.c -o crtbegin_so.o
-      ${prefix}ld -r -o $out/lib/crtbegin_dynamic.o crtbegin.o crtbrand.o
-      ${prefix}ld -r -o $out/lib/crtbegin_static.o crtbegin_static.o crtbrand.o
-      ${prefix}ld -r -o $out/lib/crtbegin_so.o crtbegin_so.o crtbrand.o
-      ${compile} ${source}/crtend.S -o $out/lib/crtend_android.o
-      ${compile} ${source}/crtend_so.S -o $out/lib/crtend_so.o
-      ${compile} ${source}/crt_pad_segment.S -o $out/lib/crt_pad_segment.o
-    '';
 
   buildPhase = ''
     mkdir -p $out/lib
@@ -124,7 +156,10 @@ stdenvNoCC.mkDerivation {
   # to do to them.
   dontFixup = true;
 
-  passthru.source = bionic;
+  passthru = {
+    inherit libraries stubs startupObjects;
+    source = bionic;
+  };
 
   meta = {
     description = "Android's libc, as headers, link-time stubs and startup objects";
