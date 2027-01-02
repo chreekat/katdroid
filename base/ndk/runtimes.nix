@@ -18,6 +18,8 @@ let
   cmakeFlags = [
     "-GNinja"
     "-DCMAKE_BUILD_TYPE=Release"
+    # An app's own library can hold the static ones.
+    "-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
     # CMake's own support for Android wants a whole NDK.
     "-DCMAKE_SYSTEM_NAME=Linux"
     "-DANDROID=1"

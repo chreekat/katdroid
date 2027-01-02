@@ -74,6 +74,10 @@ in
           -DCMAKE_ANDROID_ARCH_ABI=arm64-v8a -DCMAKE_ANDROID_NDK=${androidNdk}
         ninja -C own
 
+        # A library can hold all of the static C++ library.
+        $tools/bin/aarch64-linux-android21-clang++ -nostdlib++ -shared -o whole.so \
+          -Wl,--whole-archive -lc++_static -lc++abi -Wl,--no-whole-archive
+
         for file in own/program own/libandroid-api.so $tools/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so; do
           $tools/bin/llvm-readelf -lW $file | awk -v file=$file '
             $1 == "LOAD" { found = 1; if (strtonum($NF) % 16384) { print file ": " $0; bad = 1 } }
