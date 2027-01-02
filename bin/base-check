@@ -16,7 +16,7 @@ trap 'rm -rf "$base"' EXIT
 cp -r flake.nix flake.lock base test "$base"
 
 outputs=()
-for check in native sdk sdk-37; do outputs+=("path:$base#checks.x86_64-linux.$check"); done
+for check in native ndk-build ndk-cmake ndk-headers sdk sdk-37; do outputs+=("path:$base#checks.x86_64-linux.$check"); done
 if [ -n "${1:-}" ]; then outputs+=("path:$base#aidl-app"); fi
 nix build --accept-flake-config --no-link -L "${outputs[@]}"
 echo "passed: the base layer, without Haskell"

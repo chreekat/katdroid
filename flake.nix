@@ -79,6 +79,10 @@
           ./test/jvm
         ];
       };
+      ndkChecks = pkgs.callPackage ./test/ndk {
+        androidNdk = self.packages.${system}.android-ndk;
+        androidRuntime = base.android-runtime;
+      };
       # Other people's, for trying the SDK directory on.
       apps = pkgs.callPackage ./test/apps { androidSdk = self.packages.${system}.android-sdk; };
       haskellApp = app: cross.callPackage ./haskell/app ({ inherit apk; } // app);
@@ -129,6 +133,9 @@
             self.packages.${system}.android-jar-37
           ];
         };
+        # What ANDROID_NDK_HOME is to point at, and Gradle's ndkPath, to
+        # build an app's C and C++.
+        android-ndk = pkgs.callPackage ./base/ndk { inherit (base) bionic; };
         # An app that shows what the Haskell library answers.
         test-app = apk {
           name = "readydroid-answer";
@@ -185,6 +192,10 @@
 
         # What the base's C compiler makes runs, in an emulator.
         native = base.callPackage ./test/native { };
+
+        # The NDK directory builds C and C++ by each of its build systems, and
+        # what they make runs.
+        inherit (ndkChecks) ndk-build ndk-cmake ndk-headers;
 
         # An SDK directory has what it takes to compile an app, for each
         # platform.
