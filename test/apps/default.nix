@@ -108,16 +108,16 @@ in
     };
     deps = ./tusky/deps.json;
   };
-  # Has .aidl files. Releases from 24.0 on are compiled against API 37.
+  # Has .aidl files, and is compiled against API 37.
   k9 = app {
     name = "k9";
-    release = "com.fsck.k9_39045";
-    hash = "sha256-CD9/vHUM6aZhkV2YmDg1UYmErAApZvlOn3pFHSS2JJY=";
+    release = "com.fsck.k9_39049";
+    hash = "sha256-gaYzyXaDm9qMsOm1fnBZq3iqwO6mRi8FyN4KElyiPHE=";
     module = "app-k9mail";
     variant = "FossRelease";
     gradleVersion = {
-      version = "9.6.1";
-      hash = "sha256-nA9/ruswbLFOQnmj4ITKa1lolAiaBjjmigfJRaMsnhQ=";
+      version = "9.7.0";
+      hash = "sha256-hPu6Rcf0xkq8d0YOHAD1Qen5YOPH7SU48e3hnqzYc64=";
     };
     deps = ./k9/deps.json;
   };
