@@ -86,10 +86,14 @@ let
   aidl = callPackage ./aidl.nix { };
 
   # The plugin takes the build tools for broken unless these are there, and
-  # does without them: it has aapt2 from Maven, and aligns an APK itself.
+  # does without them: it has aapt2 from Maven, and aligns an APK itself. Those
+  # for RenderScript, which Android has given up, only plugins up to 7 want.
   absent = [
     "aapt"
+    "bcc_compat"
     "dexdump"
+    "lld"
+    "llvm-rs-cc"
     "split-select"
     "zipalign"
   ];
@@ -159,6 +163,7 @@ runCommand "android-sdk"
       for tool in ${toString absent}; do
         install -m 755 ${absentTool} $tools/$tool
       done
+      mkdir -p $tools/renderscript/{include,clang-include}
       cp core-lambda-stubs.jar $tools
     '') buildToolsVersions}
     mkdir $out/platform-tools
