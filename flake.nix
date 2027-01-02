@@ -1,5 +1,5 @@
 {
-  description = "katdroid: a from-source, redistributable toolchain for building Android apps";
+  description = "readydroid: a from-source, redistributable toolchain for building Android apps";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -115,7 +115,7 @@
         haskell-library = cross.callPackage ./haskell/haskell-library.nix {
           name = "answer";
           sources = [ ./test/Answer.hs ];
-          exports = [ "katdroid_answer" ];
+          exports = [ "readydroid_answer" ];
         };
         # What an app is compiled against: the classes of Android's API,
         # empty, and the platform's resources.
@@ -124,7 +124,7 @@
         android-sdk = pkgs.callPackage ./base/sdk { androidJar = self.packages.${system}.android-jar; };
         # An app that shows what the Haskell library answers.
         test-app = apk {
-          name = "katdroid-answer";
+          name = "readydroid-answer";
           # For bin/phone-check to run something as this app.
           linkFlags = [ "--debug-mode" ];
           source = ./test/app;
@@ -132,8 +132,8 @@
         };
         # The same answer from C, with no Haskell in it.
         c-app = apk {
-          name = "katdroid-c";
-          linkFlags = [ "--rename-manifest-package katdroid.c" ];
+          name = "readydroid-c";
+          linkFlags = [ "--rename-manifest-package readydroid.c" ];
           source = ./test/app;
           native = pkgs.callPackage ./test/c { cc = base.stdenv.cc; };
         };

@@ -19,7 +19,7 @@ in
     component=$(${lib.getExe' buildPackages.aapt "aapt2"} dump badging "$1" \
       | sed -n "s/^package: name='\([^']*\)'.*/\1/p; s/^launchable-activity: name='\([^']*\)'.*/\1/p" \
       | paste -sd /)
-    $adb shell am start -S -W -n "$component" ''${2:+--es katdroid "$2"} > /dev/null
+    $adb shell am start -S -W -n "$component" ''${2:+--es readydroid "$2"} > /dev/null
     # One that crashed at once has no process.
     $adb shell pidof "''${component%/*}" > /dev/null || {
       $adb logcat -d -b crash | tail -30 >&2

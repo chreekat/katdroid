@@ -7,7 +7,7 @@ import Foreign (Ptr)
 
 import App (handler)
 
-foreign export ccall "Java_katdroid_Haskell_event"
+foreign export ccall "Java_readydroid_Haskell_event"
     event :: Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> Ptr () -> IO Int64
 
 event :: Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> Ptr () -> IO Int64

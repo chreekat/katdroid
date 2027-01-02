@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "katdroid.aidl"
+    namespace = "readydroid.aidl"
     compileSdk = 36
 
     defaultConfig {

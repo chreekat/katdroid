@@ -6,7 +6,7 @@ import Foreign (StablePtr, newStablePtr)
 import App (handler)
 import Application (Handler)
 
-foreign import ccall "katdroid_install"
+foreign import ccall "readydroid_install"
     install :: StablePtr Handler -> IO ()
 
 -- | Has the running app close down as the code before would, and start again

@@ -151,7 +151,7 @@ happened env app = \case
         JNI.run env corner "setMargins" "(IIII)V" [I 0, I 0, I 30, I 150]
         JNI.run env both "addView" "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V" [L credit, L corner]
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L both]
-        events' <- JNI.new env "katdroid/map/MapEvents" context [L activity]
+        events' <- JNI.new env "readydroid/map/MapEvents" context [L activity]
         screen <- Screen <$> JNI.keep env view' <*> JNI.keep env over' <*> JNI.keep env events' <*> newIORef Nothing
         writeIORef (shown app) (Just screen)
         listen view' events' "addOnDidFailLoadingMapListener" (mapView <> "$OnDidFailLoadingMapListener")

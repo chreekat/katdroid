@@ -129,7 +129,7 @@ Demo: `nix build .#ghc`, and the result's closure holds nothing unfree.
    binaries from AOSP.
 6. A program and a Haskell library run on a phone. Done, from a shell on a
    Pixel 6a (Android 17, API 37): `hello` prints its greeting, and a C
-   program that loads `.#haskell-library` gets 42 from `katdroid_answer`.
+   program that loads `.#haskell-library` gets 42 from `readydroid_answer`.
    And from inside an APK: see milestone 3.
 
 Demo: the closure of `.#ghc` holds no binary that was not built here or in
@@ -150,14 +150,14 @@ jars from Google's Maven repository, both under Apache 2.0.
 The test app is built without Gradle (aapt2, `javac`, d8, a signer), so
 that this milestone needs no SDK directory and no Maven mirror in Nix.
 
-1. A test app: one activity that shows what `katdroid_answer` returns,
+1. A test app: one activity that shows what `readydroid_answer` returns,
    built in Nix. Done: `.#test-app` runs on the same phone and shows
-   `katdroid_answer(0) = 42`.
+   `readydroid_answer(0) = 42`.
 2. Stub classes from the API text. Done.
 3. The platform's resources, compiled and added to the jar. Done:
    `.#android-jar`.
 4. The test app builds against our jar alone, and runs on the phone. Done:
-   `bin/phone-check` saw it show `katdroid_answer(0) = 42` on the Pixel 6a.
+   `bin/phone-check` saw it show `readydroid_answer(0) = 42` on the Pixel 6a.
 
 The text is taken from `android-16.0.0_r2`, the release that is API level
 36, whichever release bionic comes from. It also lists API that the release
@@ -184,7 +184,7 @@ directory (`ANDROID_HOME`), and wants more in it than `android.jar`.
    `bin/phone-check` saw show the same answer.
 
 Demo: an existing Gradle project builds after pointing `ANDROID_HOME` at
-katdroid's directory.
+readydroid's directory.
 
 ### 5. What a Haskell app needs
 
@@ -224,7 +224,7 @@ libraries for the phone, as the one that cross-compiles has no GHCi.
 
 1. An app's Haskell is the same source for a release, compiled, and for
    development, interpreted; what must be compiled in both, as GHC's
-   interpreter cannot export functions, is katdroid's. Done: `haskell/app/`, which
+   interpreter cannot export functions, is readydroid's. Done: `haskell/app/`, which
    the GPS app of milestone 5 is made with.
 2. After a save, ghcid has the new code run in the development build. Done:
    the check `feedback-loop` edits an app that uses SQLite and Template
@@ -294,7 +294,7 @@ on 2026-12-31:
 
 - MapLibre's library for Android, called from Haskell through JNI. It is
   what `.#map-app` does. Nix builds the APK alone, 12 MB of it, and the
-  versions of the 43 libraries it takes are in a file of ours. katdroid does
+  versions of the 43 libraries it takes are in a file of ours. readydroid does
   not merge the libraries' manifests into the app's: it prints what they ask
   for, and the app's own manifest must say it. MapLibre's calls into the app
   each need a few lines of Java.
@@ -311,7 +311,7 @@ on 2026-12-31:
   version 1. Not tried here.
 
 In all three, MapLibre's native code is a binary that its authors built, not
-katdroid.
+readydroid.
 
 What chartta asks of its map, and what is known of it:
 

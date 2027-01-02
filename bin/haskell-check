@@ -6,5 +6,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-bash test/jvm/run.sh . "${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/haskell-check"
+bash test/jvm/run.sh . "${XDG_CACHE_HOME:-$HOME/.cache}/readydroid/haskell-check"
 echo "passed: the Haskell layer, on a Java VM"

@@ -49,7 +49,7 @@ int main(int count, char **arguments) {
     if (!library) fprintf(stderr, "%s\n", dlerror());
     expect(library != NULL, "the library loads");
     jint (*answer)(JNIEnv *, jclass, jint) =
-        (jint (*)(JNIEnv *, jclass, jint))dlsym(library, "Java_katdroid_Answer_answer");
+        (jint (*)(JNIEnv *, jclass, jint))dlsym(library, "Java_readydroid_Answer_answer");
     expect(answer && answer(NULL, NULL, 0) == 42, "the library answers");
     printf("C runs, for API %d\n", __ANDROID_API__);
     return 0;

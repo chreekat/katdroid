@@ -1,4 +1,4 @@
-# Working on katdroid
+# Working on readydroid
 
 PLAN.md is the plan and the record of where it stands. Take the next step
 that is not done, and mark it done there once its check has passed: a step
@@ -24,6 +24,10 @@ Hand any build to the workstation the same way: push it to
 katdroid.cachix.org and give its /nix/store path. Anyone can read that cache,
 so nothing private goes in it: no keys, personal data, or map data that isn't
 ours to share.
+
+The project was called katdroid. That name stays on the cache, as apps built on
+this fetch from it, and on the test key, as an app on a phone can only be
+updated with the key it was installed with.
 
 After changing the toolchain, fill the cache with `bin/cache-push` from the
 dev shell.

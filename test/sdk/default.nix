@@ -19,14 +19,14 @@ runCommand "sdk"
   }
   ''
     # As Gradle adds it.
-    sed 's/<manifest /&package="katdroid.aidl" /' $app/AndroidManifest.xml > AndroidManifest.xml
+    sed 's/<manifest /&package="readydroid.aidl" /' $app/AndroidManifest.xml > AndroidManifest.xml
     mkdir java
     for tools in ${androidSdk}/build-tools/*; do
       $tools/aidl --lang=java -p $platform/framework.aidl -I $app/aidl -o java $(find $app/aidl -name '*.aidl')
       $tools/aapt2 link -I $platform/android.jar --manifest AndroidManifest.xml -o app.apk \
         --min-sdk-version 30 --target-sdk-version 36
       $tools/aapt2 dump badging app.apk > badging
-      grep "package: name='katdroid.aidl'.* compileSdkVersion='36'" badging
+      grep "package: name='readydroid.aidl'.* compileSdkVersion='36'" badging
     done
     find java $app/java -name '*.java' > files
 
@@ -52,7 +52,7 @@ runCommand "sdk"
 
     for classes in old new; do
       for class in MainActivity AnswerService 'IAnswer$Stub$Proxy'; do
-        [ -e "$classes/katdroid/aidl/$class.class" ]
+        [ -e "$classes/readydroid/aidl/$class.class" ]
       done
     done
     touch $out

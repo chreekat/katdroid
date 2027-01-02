@@ -23,15 +23,15 @@ let
   '';
 in
 assert native.version == haskellPackages.ghc.version;
-buildPackages.writeShellScriptBin "katdroid-ghci" ''
+buildPackages.writeShellScriptBin "readydroid-ghci" ''
   # Ends with what started it: ghcid can be killed without a word to GHCi.
-  if [ "''${KATDROID_GHCI-}" != $$ ]; then
-    export KATDROID_GHCI=$$
+  if [ "''${READYDROID_GHCI-}" != $$ ]; then
+    export READYDROID_GHCI=$$
     exec ${setpriv} --pdeathsig TERM "$0" "$@"
   fi
 
   if ! { exec 8<>/dev/tcp/127.0.0.1/7012 9<>/dev/tcp/127.0.0.1/7011; } 2> /dev/null; then
-    echo "katdroid-ghci: no newly started development build answers" >&2
+    echo "readydroid-ghci: no newly started development build answers" >&2
     exit 1
   fi
   # What the app prints. GHCi's own words come on its own output.
@@ -47,15 +47,15 @@ buildPackages.writeShellScriptBin "katdroid-ghci" ''
 
   # GHC was once seen to take all of a machine's memory, for no known cause.
   # Its own limit, +RTS -M, can leave it waiting for ever without a word.
-  limit=''${KATDROID_GHCI_MEMORY:-4096}
+  limit=''${READYDROID_GHCI_MEMORY:-4096}
   while sleep 0.5 && status=$(cat /proc/$ghc/status 2> /dev/null); do
     kilobytes=0
     while read -r key value _; do
       case $key in VmRSS: | VmSwap:) kilobytes=$((kilobytes + value)) ;; esac
     done <<< "$status"
     if [ $((kilobytes / 1024)) -gt "$limit" ]; then
-      echo "katdroid-ghci: stopped GHC, as it took more than $limit MB of memory (KATDROID_GHCI_MEMORY)" \
-        | tee -a "''${KATDROID_GHCI_LOG:-/dev/null}" >&2
+      echo "readydroid-ghci: stopped GHC, as it took more than $limit MB of memory (READYDROID_GHCI_MEMORY)" \
+        | tee -a "''${READYDROID_GHCI_LOG:-/dev/null}" >&2
       kill -KILL $ghc
     fi
   done & watch=$!

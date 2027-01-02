@@ -1,6 +1,6 @@
 # An app whose Haskell is in a module App, with a value `handler`: see
-# haskell/Application.hs. Its Java extends katdroid.HaskellActivity and, to go on
-# without an activity, katdroid.HaskellService.
+# haskell/Application.hs. Its Java extends readydroid.HaskellActivity and, to go on
+# without an activity, readydroid.HaskellService.
 #
 # The sources are the same for a release and for development. A development
 # build has none of the app's Haskell in it, but GHC's interpreter, which
@@ -23,7 +23,7 @@
   # Of Hackage, given haskellPackages.
   packages ? (_: [ ]),
   # For GHC, whichever way it gets the app's Haskell: language extensions, and
-  # what else the sources take for granted. katdroid's own modules get them
+  # what else the sources take for granted. readydroid's own modules get them
   # too, and don't compile with some, such as Haskell2010, Safe,
   # NoImplicitPrelude, RebindableSyntax or -Wall -Werror: those go in a
   # module's LANGUAGE and OPTIONS_GHC.
@@ -43,8 +43,8 @@ let
         name = "app";
         exports = [
           "JNI_OnLoad"
-          "Java_katdroid_Haskell_run"
-          "Java_katdroid_Haskell_event"
+          "Java_readydroid_Haskell_run"
+          "Java_readydroid_Haskell_event"
         ];
       }
       // arguments
@@ -69,7 +69,7 @@ let
       ln -s ${java}/ $out/java
     '';
 
-  header = buildPackages.runCommand "header" { } "install -D ${./jni.h} $out/katdroid.h";
+  header = buildPackages.runCommand "header" { } "install -D ${./jni.h} $out/readydroid.h";
 
   # Given flags that say where the app's Haskell is.
   releaseLibrary =

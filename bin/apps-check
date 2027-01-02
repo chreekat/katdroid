@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid
+screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/readydroid
 mkdir -p "$screenshots"
 
 # Flake output $1, whose package is $2.
@@ -32,7 +32,7 @@ failed=()
 check antennapod de.danoeh.antennapod || failed+=(antennapod)
 check tusky com.keylesspalace.tusky || failed+=(tusky)
 check k9 com.fsck.k9 || failed+=(k9)
-check bundled-app katdroid.compose || failed+=(bundled-app)
-check bundled-gps-app katdroid.gps || failed+=(bundled-gps-app)
+check bundled-app readydroid.compose || failed+=(bundled-app)
+check bundled-gps-app readydroid.gps || failed+=(bundled-gps-app)
 [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
 echo "all apps run"

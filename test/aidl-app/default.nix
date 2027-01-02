@@ -13,7 +13,7 @@ let
   gradle = gradle_9.override { java = jdk21_headless; };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
-  name = "katdroid-aidl.apk";
+  name = "readydroid-aidl.apk";
   src = ./.;
   nativeBuildInputs = [ gradle ];
   # Everything Gradle fetches. To write it anew:

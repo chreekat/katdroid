@@ -90,7 +90,7 @@ happened env app@App{screen} = \case
     Told _ event _ -> unknown event
     Asked _ event _ _ -> unknown event
   where
-    isTracking component = JNI.instanceOf env component "katdroid/gps/Tracking"
+    isTracking component = JNI.instanceOf env component "readydroid/gps/Tracking"
     unknown event = fail ("an event that the app's Java does not have: " <> show event)
 
 open :: Env -> App -> Object -> IO ()
@@ -152,7 +152,7 @@ fineLocation = "android.permission.ACCESS_FINE_LOCATION"
 startTracking :: Env -> Object -> IO ()
 startTracking env context = do
     intent <- JNI.new env "android/content/Intent" "()V" []
-    service <- JNI.string env "katdroid.gps.Tracking"
+    service <- JNI.string env "readydroid.gps.Tracking"
     JNI.run
         env
         intent
@@ -171,7 +171,7 @@ startTracking env context = do
 track :: Env -> App -> Object -> IO ()
 track env App{tracker} this = do
     service <- JNI.keep env this
-    listener <- JNI.keep env =<< JNI.new env "katdroid/gps/Locations" "(Landroid/content/Context;)V" [L this]
+    listener <- JNI.keep env =<< JNI.new env "readydroid/gps/Locations" "(Landroid/content/Context;)V" [L this]
     came <- newIORef 0
     watch <- forkIO . forever $ do
         threadDelay 10_000_000

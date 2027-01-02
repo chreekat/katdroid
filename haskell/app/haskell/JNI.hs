@@ -106,41 +106,41 @@ instance Result Object where
     letters _ = "L["
     result p = Object <$> peek (castPtr p)
 
-foreign import ccall "katdroid_call"
+foreign import ccall "readydroid_call"
     c_call :: Env -> CString -> Object -> CString -> CString -> Ptr () -> Ptr () -> IO CString
 
-foreign import ccall "katdroid_new_string"
+foreign import ccall "readydroid_new_string"
     c_new_string :: Env -> Ptr Word16 -> Int32 -> IO Object
 
-foreign import ccall "katdroid_string_length"
+foreign import ccall "readydroid_string_length"
     c_string_length :: Env -> Object -> IO Int32
 
-foreign import ccall "katdroid_get_string"
+foreign import ccall "readydroid_get_string"
     c_get_string :: Env -> Object -> Int32 -> Ptr Word16 -> IO ()
 
-foreign import ccall "katdroid_new_array"
+foreign import ccall "readydroid_new_array"
     c_new_array :: Env -> CString -> Int32 -> IO Object
 
-foreign import ccall "katdroid_set_element"
+foreign import ccall "readydroid_set_element"
     c_set_element :: Env -> Object -> Int32 -> Object -> IO ()
 
-foreign import ccall "katdroid_new_doubles"
+foreign import ccall "readydroid_new_doubles"
     c_new_doubles :: Env -> Ptr Double -> Int32 -> IO Object
 
-foreign import ccall "katdroid_array_length"
+foreign import ccall "readydroid_array_length"
     c_array_length :: Env -> Object -> IO Int32
 
-foreign import ccall "katdroid_get_doubles"
+foreign import ccall "readydroid_get_doubles"
     c_get_doubles :: Env -> Object -> Int32 -> Ptr Double -> IO ()
 
 -- | Java's null.
 none :: Object
 none = Object nullPtr
 
-foreign import ccall "katdroid_instance_of"
+foreign import ccall "readydroid_instance_of"
     c_instance_of :: Env -> Object -> CString -> IO CInt
 
-foreign import ccall "katdroid_same"
+foreign import ccall "readydroid_same"
     c_same :: Env -> Object -> Object -> IO CInt
 
 -- | Whether the object is of the class or one that extends it, the class
@@ -156,10 +156,10 @@ same :: Env -> Object -> Object -> IO Bool
 same env a b = (/= 0) <$> c_same env a b
 
 -- | Makes the same object good until it is released.
-foreign import ccall "katdroid_keep"
+foreign import ccall "readydroid_keep"
     keep :: Env -> Object -> IO Object
 
-foreign import ccall "katdroid_release"
+foreign import ccall "readydroid_release"
     release :: Env -> Object -> IO ()
 
 -- | An object of the class, given as @java/lang/Object@.

@@ -1,5 +1,5 @@
 # An ordinary Android project, with Kotlin, Compose and a native library,
-# built by Gradle with katdroid's SDK directory.
+# built by Gradle with readydroid's SDK directory.
 {
   lib,
   stdenvNoCC,
@@ -16,7 +16,7 @@ let
   gradle = gradle_9.override { java = jdk21_headless; };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
-  name = "katdroid-compose.apk";
+  name = "readydroid-compose.apk";
   # The second is what the Play Store takes of a new app.
   outputs = [
     "out"

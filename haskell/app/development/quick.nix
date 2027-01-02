@@ -18,7 +18,7 @@ buildPackages.writeShellScriptBin "${name}-quick" ''
   set -euo pipefail
   haskell=$(realpath "''${1:-.}")
   # One for each directory: GHC would take a module of one for the other's.
-  build=''${XDG_CACHE_HOME:-$HOME/.cache}/katdroid/${name}-$(echo "$haskell" | cksum | cut -d ' ' -f 1)
+  build=''${XDG_CACHE_HOME:-$HOME/.cache}/readydroid/${name}-$(echo "$haskell" | cksum | cut -d ' ' -f 1)
   mkdir -p "$build"
   cd "$build"
 

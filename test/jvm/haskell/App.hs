@@ -15,7 +15,7 @@ import Application (Event (..), Handler, application, note, onMain)
 import JNI (Env, JavaException (..), Object, Value (..))
 import JNI qualified
 
-foreign import ccall "katdroid_tell_java"
+foreign import ccall "readydroid_tell_java"
     tellJava :: CString -> CString -> Int64 -> IO CBool
 
 handler :: Handler
@@ -62,7 +62,7 @@ happened env process event = case event of
 -- | Each way of calling Java, and whether it gave what it should.
 calls :: Env -> Object -> IO [(Text, Bool)]
 calls env process = do
-    object <- JNI.new env "katdroid/jvm/Calls" "(I)V" [I 41]
+    object <- JNI.new env "readydroid/jvm/Calls" "(I)V" [I 41]
     JNI.run env object "increase" "()V" []
     hello <- JNI.string env "hello"
     again <- JNI.call env hello "toString" "()Ljava/lang/String;" []
@@ -102,8 +102,8 @@ calls env process = do
   where
     sequence' tried = forM tried (\(name, test) -> (,) name <$> test)
     static :: (JNI.Result a) => String -> String -> [Value] -> IO a
-    static = JNI.callStatic env "katdroid/jvm/Calls"
-    run name signature = JNI.runStatic env "katdroid/jvm/Calls" name signature []
+    static = JNI.callStatic env "readydroid/jvm/Calls"
+    run name signature = JNI.runStatic env "readydroid/jvm/Calls" name signature []
     roundTrip content = (JNI.text env =<< JNI.string env content) `is` content
 
 is :: (Eq a) => IO a -> a -> IO Bool

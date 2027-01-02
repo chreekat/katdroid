@@ -46,7 +46,7 @@ let
             <minor>${lib.versions.minor version}</minor>
             <micro>${lib.versions.patch version}</micro>
           </revision>
-          <display-name>${name}, from katdroid</display-name>
+          <display-name>${name}, from readydroid</display-name>
         </localPackage>
       </common:repository>
     '';
@@ -90,7 +90,7 @@ let
     "zipalign"
   ];
   absentTool = writeShellScript "absent-tool" ''
-    echo "katdroid's Android SDK has no $(basename "$0") yet" >&2
+    echo "readydroid's Android SDK has no $(basename "$0") yet" >&2
     exit 1
   '';
 in

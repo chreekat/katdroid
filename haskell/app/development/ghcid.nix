@@ -19,12 +19,12 @@ let
     name=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
     ${phone.start} ${development} "$name"
     # Until the app listens: adb takes a connection whether it does or not.
-    listens() { $adb shell cat /proc/net/unix | grep "@katdroid-$name-stderr" > /dev/null; }
+    listens() { $adb shell cat /proc/net/unix | grep "@readydroid-$name-stderr" > /dev/null; }
     for _ in $(seq 200); do listens && break; sleep 0.1; done
     listens || { echo "the app does not listen" >&2; exit 1; }
-    $adb forward tcp:7010 "localabstract:katdroid-$name-ghci" > /dev/null
-    $adb forward tcp:7011 "localabstract:katdroid-$name-stdout" > /dev/null
-    $adb forward tcp:7012 "localabstract:katdroid-$name-stderr" > /dev/null
+    $adb forward tcp:7010 "localabstract:readydroid-$name-ghci" > /dev/null
+    $adb forward tcp:7011 "localabstract:readydroid-$name-stdout" > /dev/null
+    $adb forward tcp:7012 "localabstract:readydroid-$name-stderr" > /dev/null
     exec ${lib.getExe ghci} "$@"
   '';
 in
@@ -38,12 +38,12 @@ buildPackages.writeShellScriptBin "${name}-ghcid" ''
 
   ${phone.install} ${development}
   # ghcid does not show what GHCi's wrapper says when it stops GHC.
-  KATDROID_GHCI_LOG=$(mktemp)
-  export KATDROID_GHCI_LOG
-  tail -n 0 -f "$KATDROID_GHCI_LOG" >&2 & log=$!
+  READYDROID_GHCI_LOG=$(mktemp)
+  export READYDROID_GHCI_LOG
+  tail -n 0 -f "$READYDROID_GHCI_LOG" >&2 & log=$!
   trap 'for port in 7010 7011 7012; do $adb forward --remove tcp:$port; done 2> /dev/null
     kill $log
-    rm "$KATDROID_GHCI_LOG"' EXIT
+    rm "$READYDROID_GHCI_LOG"' EXIT
   ${lib.getExe (buildPackages.callPackage ./ghcid-fork.nix { })} \
     -c "$(printf '%q ' ${session} "$@")" --test Reload.reload
 ''

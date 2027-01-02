@@ -42,7 +42,7 @@ buildPackages.runCommand "feedback-loop"
     mkdir packages modules
     # The names that the app listens under.
     listening() {
-      sed -n "s/.* 00010000 .*@katdroid-check-\\(.*\\)/\\1/p" /proc/net/unix | sort | paste -sd ' '
+      sed -n "s/.* 00010000 .*@readydroid-check-\\(.*\\)/\\1/p" /proc/net/unix | sort | paste -sd ' '
     }
     start() {
       ${stdenv.hostPlatform.emulator buildPackages} \
@@ -57,7 +57,7 @@ buildPackages.runCommand "feedback-loop"
       forwards=()
       for name in 7010:ghci 7011:stdout 7012:stderr; do
         socat TCP-LISTEN:''${name%:*},bind=127.0.0.1,reuseaddr \
-          ABSTRACT-CONNECT:katdroid-check-''${name#*:} &
+          ABSTRACT-CONNECT:readydroid-check-''${name#*:} &
         forwards+=($!)
       done
       echo $process ''${forwards[@]} > started
@@ -109,7 +109,7 @@ buildPackages.runCommand "feedback-loop"
     # Nor does it take all the memory there is, though it has more to do.
     start
     cd modules
-    KATDROID_GHCI_MEMORY=100 setsid ${lib.getExe app.ghci} < <(sleep 60) > ../ghcid.log 2>&1 &
+    READYDROID_GHCI_MEMORY=100 setsid ${lib.getExe app.ghci} < <(sleep 60) > ../ghcid.log 2>&1 &
     session=$!
     cd ..
     for _ in $(seq 300); do grep 'more than 100 MB of memory' ghcid.log && break; sleep 0.1; done

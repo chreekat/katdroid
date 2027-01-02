@@ -16,9 +16,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include "katdroid.h"
+#include "readydroid.h"
 
-int64_t katdroid_dispatch(void *handler, void *env, void *from, int64_t state, int32_t number, void *argument);
+int64_t readydroid_dispatch(void *handler, void *env, void *from, int64_t state, int32_t number, void *argument);
 
 /* Handlers: see Host.hs. */
 static void *current, *_Atomic pending;
@@ -48,7 +48,7 @@ static void find_room(void *code) {
         }
     }
     if (!room.start) {
-        fprintf(stderr, "katdroid: no room for GHC's loader near %p\n", code);
+        fprintf(stderr, "readydroid: no room for GHC's loader near %p\n", code);
         abort();
     }
     room.page = sysconf(_SC_PAGESIZE);
@@ -71,13 +71,13 @@ void *__wrap_mmapForLinker(size_t bytes, int access, uint32_t flags, int fd, int
         size_t first = room.next - wanted;
         void *address = room.start + first * room.page;
         if (mmap(address, wanted * room.page, protection, flags | MAP_PRIVATE | MAP_FIXED, fd, offset) == MAP_FAILED) {
-            perror("katdroid: memory for GHC's loader");
+            perror("readydroid: memory for GHC's loader");
             return NULL;
         }
         memset(room.used + first, 1, wanted);
         return address;
     }
-    fprintf(stderr, "katdroid: GHC's loader has used all its room\n");
+    fprintf(stderr, "readydroid: GHC's loader has used all its room\n");
     return NULL;
 }
 
@@ -125,7 +125,7 @@ static void insert_long_double(void) {
 }
 
 /* See iserv-loader.c. */
-void katdroid_init(void) {
+void readydroid_init(void) {
     mallopt(M_BIONIC_SET_HEAP_TAGGING_LEVEL, M_HEAP_TAGGING_LEVEL_NONE);
     RtsConfig config = defaultRtsConfig;
     config.keep_cafs = true;
@@ -135,38 +135,38 @@ void katdroid_init(void) {
     /* Java loads this library so that only it sees its symbols; the code
        GHCi sends looks for them too. */
     Dl_info self;
-    dladdr((void *)katdroid_init, &self);
+    dladdr((void *)readydroid_init, &self);
     initLinker_(1);
     insert_long_double();
     const char *error = addDLL(self.dli_fname);
-    if (error) { fprintf(stderr, "katdroid: %s\n", error); abort(); }
+    if (error) { fprintf(stderr, "readydroid: %s\n", error); abort(); }
 }
 
-JNIEXPORT jlong Java_katdroid_Haskell_event(
+JNIEXPORT jlong Java_readydroid_Haskell_event(
     JNIEnv *env, jclass class, jlong state, jint number, jobject from, jobject argument) {
     /* Only when it starts: the state is for the code that made it. */
     if (number == 0 && pending) current = pending;
-    return katdroid_dispatch(current, env, from, state, number, argument);
+    return readydroid_dispatch(current, env, from, state, number, argument);
 }
 
 /* On the interpreter's thread. The change is for the app's own thread, if Java
    is there to have one. */
-void katdroid_install(void *handler) {
+void readydroid_install(void *handler) {
     pending = handler;
-    if (!katdroid_tell_java("restart", "()V", 0)) current = handler;
+    if (!readydroid_tell_java("restart", "()V", 0)) current = handler;
 }
 
 /* The names under which adb reaches this process, as `adb forward` takes them
-   after "localabstract:": katdroid-NAME-ghci, and the same for stdout and
+   after "localabstract:": readydroid-NAME-ghci, and the same for stdout and
    stderr. Unlike a port they need no permission and tell who connects. ghcid
    makes NAME up each time, so that no other app can have taken it. */
 static int listen_as(const char *name, const char *what) {
     struct sockaddr_un address = { .sun_family = AF_UNIX };
-    int length = snprintf(address.sun_path + 1, sizeof address.sun_path - 1, "katdroid-%s-%s", name, what);
+    int length = snprintf(address.sun_path + 1, sizeof address.sun_path - 1, "readydroid-%s-%s", name, what);
     int listening = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (bind(listening, (struct sockaddr *)&address, offsetof(struct sockaddr_un, sun_path) + 1 + length)
         || listen(listening, 1)) {
-        perror("katdroid: a name for adb");
+        perror("readydroid: a name for adb");
         abort();
     }
     return listening;
@@ -176,7 +176,7 @@ static int listen_as(const char *name, const char *what) {
    what the loader holds for one is in the way of the next. Any app may
    connect, so all but adb, which is root or Android's user "shell", and this
    app itself are turned away. */
-int katdroid_accept(int listening) {
+int readydroid_accept(int listening) {
     for (;;) {
         int connected = accept4(listening, NULL, NULL, SOCK_CLOEXEC);
         if (connected < 0) continue;
@@ -198,14 +198,14 @@ struct output { int descriptor, listening; };
 
 static void *print_to_socket(void *argument) {
     const struct output *output = argument;
-    int connected = katdroid_accept(output->listening);
+    int connected = readydroid_accept(output->listening);
     dup2(connected, output->descriptor);
     close(connected);
     return NULL;
 }
 
 /* Returns what to accept GHCi on. */
-int katdroid_listen(const char *name) {
+int readydroid_listen(const char *name) {
     static struct output outputs[2];
     signal(SIGPIPE, SIG_IGN);
     int listening = listen_as(name, "ghci");

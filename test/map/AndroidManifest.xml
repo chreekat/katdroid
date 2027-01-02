@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="katdroid.map">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="readydroid.map">
     <!-- MapLibre looks whether there is a network, though this map needs none. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <application android:label="katdroid map" android:icon="@drawable/icon" android:extractNativeLibs="true"
+    <application android:label="readydroid map" android:icon="@drawable/icon" android:extractNativeLibs="true"
         android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

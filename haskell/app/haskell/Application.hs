@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | What katdroid.Haskell in Java and an app's Haskell agree on. The app has
+-- | What readydroid.Haskell in Java and an app's Haskell agree on. The app has
 -- a module App with a value @handler@.
 module Application (Handler, Event (..), application, onMain, note) where
 
@@ -101,7 +101,7 @@ logging env fallback = handle $ \e -> do
     note env ("failed: " <> Text.pack (displayException (e :: SomeException)))
     pure fallback
 
-foreign import ccall "katdroid_post"
+foreign import ccall "readydroid_post"
     post :: StablePtr (Ptr () -> IO ()) -> IO ()
 
 -- | Has the main thread run something soon, as Android's views want. For
@@ -114,6 +114,6 @@ onMain act = post =<< newStablePtr (\env -> logging (Env env) () (act (Env env))
 -- | Into Android's log, for reading over adb.
 note :: Env -> Text -> IO ()
 note env message = do
-    tag <- JNI.string env "katdroid"
+    tag <- JNI.string env "readydroid"
     content <- JNI.string env message
     JNI.runStatic env "android/util/Log" "i" "(Ljava/lang/String;Ljava/lang/String;)I" [L tag, L content]

@@ -9,7 +9,7 @@
   # The Haskell library, with the libraries it needs.
   haskellLibrary,
 }:
-runCommand "katdroid-answer-jni" { } ''
+runCommand "readydroid-answer-jni" { } ''
   mkdir -p $out/lib/arm64-v8a $out/assets
   cp -r ${haskellLibrary}/licenses $out/assets/licenses
   cp -r ${./java} $out/java

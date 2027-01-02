@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/katdroid
+screenshots=${XDG_CACHE_HOME:-$HOME/.cache}/readydroid
 mkdir -p "$screenshots"
 
 # Installs the app that flake output $1 builds, with the permissions it asks
@@ -37,7 +37,7 @@ check() {
     pid=$(adb shell pidof "$package") || { adb logcat -d -b crash | tail -30; return 1; }
 
     for _ in $(seq $((2 * seconds))); do
-        answer=$(adb logcat -d --pid="$pid" -s katdroid:I | grep -oE "$wanted" | head -1 || true)
+        answer=$(adb logcat -d --pid="$pid" -s readydroid:I | grep -oE "$wanted" | head -1 || true)
         [ -n "$answer" ] && break
         sleep 0.5
     done
@@ -52,7 +52,7 @@ check() {
     fi
     echo "$answer"
 
-    failure=$(adb logcat -d --pid="$pid" -s katdroid:I | grep 'failed: ' || true)
+    failure=$(adb logcat -d --pid="$pid" -s readydroid:I | grep 'failed: ' || true)
     if [ -n "$failure" ]; then
         echo "$failure"
         return 1
@@ -73,7 +73,7 @@ check() {
 }
 
 answers() {
-    install "$1" && check "$1" "$2" 'katdroid_answer\(0\) = 42$' 10 "${3:-}"
+    install "$1" && check "$1" "$2" 'readydroid_answer\(0\) = 42$' 10 "${3:-}"
 }
 
 # Waits up to $3 seconds for a line in the log of the process $1 that matches
@@ -82,7 +82,7 @@ lines=0
 later() {
     local end=$((SECONDS + $3)) all
     while [ $SECONDS -lt $end ]; do
-        all=$(adb logcat -d --pid="$1" -s katdroid:I)
+        all=$(adb logcat -d --pid="$1" -s readydroid:I)
         if grep -m1 -E "$2" <<< "$(tail -n +$(($4 + 1)) <<< "$all")"; then
             lines=$(wc -l <<< "$all")
             return
@@ -105,15 +105,15 @@ middle() {
 gps() {
     local kept pid dark=0
     install gps-app || return
-    check gps-app katdroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 || return
+    check gps-app readydroid.gps 'position from [a-z]+, kept: [0-9]+$' 60 || return
     kept=${answer##* }
-    check gps-app katdroid.gps 'kept from before: [0-9]+$' 10 || return
+    check gps-app readydroid.gps 'kept from before: [0-9]+$' 10 || return
     if [ "${answer##* }" -lt "$kept" ]; then
         echo "the first run kept $kept"
         return 1
     fi
 
-    pid=$(adb shell pidof katdroid.gps)
+    pid=$(adb shell pidof readydroid.gps)
     # shellcheck disable=SC2046
     adb shell input tap $(middle)
     later "$pid" 'no longer tracking$' 10 0 || return
@@ -129,7 +129,7 @@ gps() {
         adb shell dumpsys power | grep -E 'mWakefulness=(Asleep|Dozing)' &&
         later "$pid" 'positions in 10 s: [1-9]' 30 "$lines" || dark=1
     adb shell input keyevent WAKEUP
-    adb shell am force-stop katdroid.gps
+    adb shell am force-stop readydroid.gps
     return $dark
 }
 
@@ -152,7 +152,7 @@ presented() {
 # on the screen, and has `later` wait for lines after those there are.
 rested() {
     sleep 1
-    lines=$(adb logcat -d --pid="$1" -s katdroid:I | wc -l)
+    lines=$(adb logcat -d --pid="$1" -s readydroid:I | wc -l)
     presented "$2"
 }
 
@@ -161,7 +161,7 @@ rested() {
 # and one down. The last way, with a view and a layer at each place, is also
 # filmed, into $3: how far apart they are says how far the views lag.
 symbols() {
-    local way swipe x y film=/data/local/tmp/katdroid-map.mp4
+    local way swipe x y film=/data/local/tmp/readydroid-map.mp4
     read -r x y <<< "$(middle)"
     lines=0
     for way in views layers both; do
@@ -185,11 +185,11 @@ symbols() {
 # MapLibre says so if it lacks something for the map, such as its letters.
 map() {
     local errors pid
-    install map-app && check map-app katdroid.map 'map drawn, areas at its edge: [1-9][0-9]*$' 30 || return
-    pid=$(adb shell pidof katdroid.map)
-    symbols "$pid" katdroid.map "$screenshots/map-app.mp4" || return
+    install map-app && check map-app readydroid.map 'map drawn, areas at its edge: [1-9][0-9]*$' 30 || return
+    pid=$(adb shell pidof readydroid.map)
+    symbols "$pid" readydroid.map "$screenshots/map-app.mp4" || return
     errors=$(adb logcat -d --pid="$pid" | grep ' E Mbgl' || true)
-    adb shell am force-stop katdroid.map
+    adb shell am force-stop readydroid.map
     [ -z "$errors" ] || { echo "$errors"; return 1; }
 }
 
@@ -197,20 +197,20 @@ map() {
 # get through to it. The build itself does in the same way, so it is not for
 # want of a way. That adb gets through is for `loop` to see.
 others() {
-    local name=katdroid-phone-check-ghci connect=/data/local/tmp/katdroid-connect app other own
+    local name=readydroid-phone-check-ghci connect=/data/local/tmp/readydroid-connect app other own
     install gps-app-dev || return
-    adb shell am start -S -W -n katdroid.gps.dev/katdroid.gps.MainActivity --es katdroid phone-check || return
+    adb shell am start -S -W -n readydroid.gps.dev/readydroid.gps.MainActivity --es readydroid phone-check || return
     adb push "$(nix build --accept-flake-config --no-link --print-out-paths path:.#connect)/bin/connect" $connect || return
-    for app in katdroid.answer katdroid.gps.dev; do
+    for app in readydroid.answer readydroid.gps.dev; do
         adb shell "run-as $app sh -c 'cat > connect && chmod 700 connect' < $connect" || return
     done
     for _ in $(seq 50); do
         adb shell cat /proc/net/unix | grep "@$name" > /dev/null && break
         sleep 0.1
     done
-    other=$(adb shell run-as katdroid.answer ./connect $name)
-    own=$(adb shell run-as katdroid.gps.dev ./connect $name)
-    adb shell "rm $connect; run-as katdroid.answer rm connect"
+    other=$(adb shell run-as readydroid.answer ./connect $name)
+    own=$(adb shell run-as readydroid.gps.dev ./connect $name)
+    adb shell "rm $connect; run-as readydroid.answer rm connect"
     echo "another app: $other; the development build itself: $own"
     # Android may refuse before the development build is asked.
     [[ $other = "turned away" || $other = "Permission denied" ]] && [ "$own" = "let in" ]
@@ -235,12 +235,12 @@ edit() {
 
 # The services of the development build that run, each with its number.
 services() {
-    adb shell dumpsys activity services katdroid.gps.dev | grep -o 'ServiceRecord{[^ ]*' | sort -u
+    adb shell dumpsys activity services readydroid.gps.dev | grep -o 'ServiceRecord{[^ ]*' | sort -u
 }
 
 # Edits run in the development build without another install, and once GHCi has
 # connected the app takes no more connections. The service runs on meanwhile.
-# KATDROID_EDITS says how many edits, to see what a long session does.
+# READYDROID_EDITS says how many edits, to see what a long session does.
 loop() {
     local open uid service session failure=0
     # Of its own group, so that ghcid can be stopped with all it started.
@@ -248,15 +248,15 @@ loop() {
     session=$!
     pids+=("-$session")
     logged 'kept from before: [0-9]*' 90 || { tail -30 "$work/output"; return 1; }
-    uid=$(adb shell pm list packages -U katdroid.gps.dev | sed -n 's/.*uid://p')
-    open=$(adb shell cat /proc/net/unix | grep ' 00010000 .*@katdroid-' || true
+    uid=$(adb shell pm list packages -U readydroid.gps.dev | sed -n 's/.*uid://p')
+    open=$(adb shell cat /proc/net/unix | grep ' 00010000 .*@readydroid-' || true
         adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v uid="$uid" '$4 == "0A" && $8 == uid')
     if [ -z "$uid" ] || [ -n "$open" ]; then
         echo "user $uid listens: $open"
         failure=1
     fi
     service=$(services)
-    for i in $(seq "${KATDROID_EDITS:-3}"); do
+    for i in $(seq "${READYDROID_EDITS:-3}"); do
         # As long as an editor's user takes at the least.
         sleep 2
         edit "kept from before" "edit $i"
@@ -293,7 +293,7 @@ map_loop() {
     setsid nix run --accept-flake-config path:.#map-ghcid "$work/haskell" < /dev/null > "$work/output" 2>&1 &
     pids+=("-$!")
     logged 'map drawn, areas at its edge: [1-9][0-9]*' 90 || { tail -30 "$work/output"; return 1; }
-    symbols "$(adb shell pidof katdroid.map.dev)" katdroid.map.dev "$screenshots/map-ghcid.mp4" || return
+    symbols "$(adb shell pidof readydroid.map.dev)" readydroid.map.dev "$screenshots/map-ghcid.mp4" || return
     for i in 1 2 3; do
         edit "map drawn" "edit $i drawn"
         logged "edit $i drawn, areas at its edge: [1-9][0-9]*" 30 || { tail -30 "$work/output"; return 1; }
@@ -306,7 +306,7 @@ with_sources() {
     local failure=0 pids=() sources=$2
     work=$(mktemp -d)
     cp -r --no-preserve=mode "$sources" "$work/haskell"
-    adb logcat -T 1 -s katdroid:I > "$work/log" &
+    adb logcat -T 1 -s readydroid:I > "$work/log" &
     pids+=("$!")
     $1 || failure=1
     kill -- "${pids[@]}"
@@ -318,7 +318,7 @@ with_sources() {
 edited_map() {
     local failure=0
     with_sources map_loop test/map/haskell || failure=1
-    adb uninstall katdroid.map.dev || failure=1
+    adb uninstall readydroid.map.dev || failure=1
     return $failure
 }
 
@@ -327,7 +327,7 @@ development() {
     local failure=0
     others || failure=1
     with_sources loop test/gps/haskell || failure=1
-    adb uninstall katdroid.gps.dev || failure=1
+    adb uninstall readydroid.gps.dev || failure=1
     return $failure
 }
 
@@ -336,14 +336,14 @@ development() {
 nix build --accept-flake-config --no-link --keep-going path:.#{test-app,c-app,aidl-app,gradle-app,map-app,map-ghcid,gps-app,gps-app-dev,gps-ghcid,gps-quick,connect} || true
 
 failed=()
-for app in "answers test-app katdroid.answer" "answers c-app katdroid.c katdroid.answer.MainActivity" "answers aidl-app katdroid.aidl" \
-    "answers gradle-app katdroid.compose" \
+for app in "answers test-app readydroid.answer" "answers c-app readydroid.c readydroid.answer.MainActivity" "answers aidl-app readydroid.aidl" \
+    "answers gradle-app readydroid.compose" \
     map edited_map "with_sources quick test/gps/haskell" gps development; do
     echo "== $app"
     $app || failed+=("$app")
 done
 
-for package in answer c aidl compose map gps; do adb shell am force-stop katdroid.$package; done
+for package in answer c aidl compose map gps; do adb shell am force-stop readydroid.$package; done
 
 if [ ${#failed[@]} -gt 0 ]; then
     printf 'failed: %s\n' "${failed[@]}"

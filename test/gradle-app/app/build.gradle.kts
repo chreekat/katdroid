@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "katdroid.compose"
+    namespace = "readydroid.compose"
     compileSdk = 36
 
     defaultConfig {

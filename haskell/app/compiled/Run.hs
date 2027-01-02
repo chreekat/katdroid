@@ -5,7 +5,7 @@ import Control.Exception (finally)
 import Foreign (Ptr, StablePtr, deRefStablePtr, freeStablePtr)
 
 -- | What Application.onMain handed to Java.
-foreign export ccall "Java_katdroid_Haskell_run"
+foreign export ccall "Java_readydroid_Haskell_run"
     run :: Ptr () -> Ptr () -> StablePtr (Ptr () -> IO ()) -> IO ()
 
 run :: Ptr () -> Ptr () -> StablePtr (Ptr () -> IO ()) -> IO ()

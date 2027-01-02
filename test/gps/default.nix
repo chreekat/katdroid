@@ -2,7 +2,7 @@
 # in SQLite.
 { haskellApp }:
 haskellApp {
-  name = "katdroid-gps";
+  name = "readydroid-gps";
   manifest = ./AndroidManifest.xml;
   java = ./java;
   haskell = ./haskell;

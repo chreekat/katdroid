@@ -17,7 +17,7 @@ let
     };
 in
 haskellApp {
-  name = "katdroid-map";
+  name = "readydroid-map";
   manifest = ./AndroidManifest.xml;
   java = ./java;
   haskell = ./haskell;

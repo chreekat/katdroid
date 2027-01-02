@@ -24,15 +24,15 @@ import Application (Handler)
 import JNI (Env (..), Object (..), Value (..))
 import JNI qualified
 
-foreign import ccall "katdroid_listen"
+foreign import ccall "readydroid_listen"
     listen :: CString -> IO CInt
 
-foreign import ccall "katdroid_accept"
+foreign import ccall "readydroid_accept"
     accept :: CInt -> IO CInt
 
 -- | Lets one GHCi in over adb, by the name given first, keeping the packages
 -- that it sends in the directory. Returns once adb can connect.
-foreign export ccall "katdroid_serve"
+foreign export ccall "readydroid_serve"
     serve :: CString -> CString -> IO ()
 
 serve :: CString -> CString -> IO ()
@@ -49,7 +49,7 @@ serve name directory = do
 
 -- | Passes an event on to the handler, if there is one yet. Without one, the
 -- process has just started. It serves if ghcid started it, which gives a name.
-foreign export ccall "katdroid_dispatch"
+foreign export ccall "readydroid_dispatch"
     dispatch :: StablePtr Handler -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
 
 dispatch :: StablePtr Handler -> Ptr () -> Ptr () -> Int64 -> Int32 -> Ptr () -> IO Int64
