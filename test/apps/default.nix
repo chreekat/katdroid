@@ -3,12 +3,15 @@
 # built it from.
 {
   lib,
+  stdenv,
   stdenvNoCC,
   fetchurl,
   aapt,
   apksigner,
+  buildGo127Module,
   cmake,
   git,
+  go_1_27,
   ninja,
   python3,
   replaceVars,
@@ -138,6 +141,16 @@ let
     ndk = androidNdk;
   };
 
+  # As files that Go fetches them from.
+  syncthingModules =
+    (buildGo127Module {
+      name = "syncthing";
+      inherit (apps.syncthing) src;
+      modRoot = "syncthing/src/github.com/syncthing/syncthing";
+      proxyVendor = true;
+      vendorHash = "sha256-UWLgIKMglo6mVYlOYXXVoZwqoOQACvy+QnJqITBEZWA=";
+    }).goModules;
+
   termuxPrograms = fetchurl {
     url = "https://github.com/termux/termux-packages/releases/download/bootstrap-2025.03.28-r1%2Bapt-android-7/bootstrap-aarch64.zip";
     sha256 = "c8d702b6f742935001c37cda81b8ac69504a95d5cf28f2899532dd8cd4b057eb";
@@ -232,6 +245,47 @@ let
         sed -i 's/( 0 $(date +%Y.%m.%d) )/( 2 2026.12.26 )/' tools/unix/version.sh
         # Looks at the APK with the aapt2 of Gradle's plugin.
         sed -i 's#aapt2Executable.get().absolutePath#"${lib.getExe' aapt "aapt2"}"#' android/groovy/permission-checker.gradle
+      '';
+    };
+    # Has Go, whose compiler calls the NDK's for what is C and to link.
+    syncthing = app {
+      name = "syncthing";
+      release = "com.github.catfriend1.syncthingfork_2020002";
+      hash = "sha256-jMSInYkiWebPatPeGUkTHLMUIYkPcV1vCOQE6oP7LRY=";
+      variant = "Release";
+      native = [
+        # For what runs here while it builds.
+        stdenv.cc
+        git
+        go_1_27
+        python3
+      ];
+      env.GOPROXY = "file://${syncthingModules}";
+      gradleVersion = {
+        version = "9.9.3";
+        hash = "sha256-TyE1t0HycqzIjBaKUiAqCmP87uDNYe51PaeWlM0rHks=";
+      };
+      deps = ./syncthing/deps.json;
+      patch = ''
+        export HOME=$TMPDIR
+        # It makes Go itself unless the one there is this.
+        sed -i 's/^go_version = .*/go_version = "${go_1_27.version}"/' gradle/libs.versions.toml
+        # What it would ask its git repository, which the source comes without.
+        sed -i "s/^FORCE_DISPLAY_SYNCTHING_VERSION = .*/FORCE_DISPLAY_SYNCTHING_VERSION = 'v2.2.0'/
+          s/^repository = .*/repository = 'f-droid'/
+          s/^    'fetch',/    'version',/; s/^    '--tags'$//" syncthing/build-syncthing.py
+        python3 - <<END
+        import re
+        path = "syncthing/build-syncthing.py"
+        script = open(path).read()
+        script = re.sub(r"    \{\n        'arch': '(arm|x86|x86_64)',.*?\n    \},?\n", "", script, flags=re.S)
+        open(path, "w").write(script)
+        END
+        sed -i 's/isEnable = project.*/isEnable = false/' app/build.gradle.kts
+        # Would ask GitHub about the licenses of what the app uses.
+        echo 'aboutLibraries { offlineMode = true }' >> app/build.gradle.kts
+        # settings.gradle.kts says where plugins are from.
+        sed -i '/^buildscript {/,/^}/d' build.gradle.kts
       '';
     };
   };
