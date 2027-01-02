@@ -6,9 +6,12 @@
   callPackage,
   runCommand,
   zip,
+  # Which platform it is: a name in ./releases.nix.
+  platform,
 }:
 let
-  sources = callPackage ./sources.nix { };
+  release = (import ./releases.nix).${platform};
+  sources = callPackage ./sources.nix { inherit release; };
   metalava = callPackage ./metalava.nix { };
   stubs = callPackage ./stubs.nix { inherit sources metalava; };
   # The part that a JDK has too, for compiling Java 9 or later: javac then
@@ -16,7 +19,7 @@ let
   coreStubs = callPackage ./stubs.nix {
     inherit sources metalava;
     repositories = [
-      "external/conscrypt"
+      "external/conscrypt/api/public"
       "external/icu"
       "libcore"
     ];
@@ -29,15 +32,21 @@ let
   lambdaStubs = "${sources.lambdaStubs}/libcore/ojluni/src/lambda/java/java/lang";
   resources = callPackage ./resources.nix {
     inherit sources;
-    apiLevel = "36";
-    versionName = "16";
+    inherit (release) apiLevel versionName;
   };
 in
-runCommand "android-jar-36"
+runCommand "android-jar-${platform}"
   {
     nativeBuildInputs = [ zip ];
     passthru = {
-      inherit stubs coreStubs resources lambdaStubs;
+      inherit
+        platform
+        release
+        stubs
+        coreStubs
+        resources
+        lambdaStubs
+        ;
       inherit (sources) notices;
     };
     meta = {

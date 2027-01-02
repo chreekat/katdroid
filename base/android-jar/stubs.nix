@@ -7,8 +7,8 @@
   jdk_headless,
   metalava,
   sources,
-  # The repositories whose part of the API to take. Nothing else can be in
-  # what that part mentions.
+  # The repositories, or directories of them, whose part of the API to take.
+  # Nothing else can be in what that part mentions.
   repositories ? [ "." ],
   # Java files of further classes.
   extraClasses ? [ ],
@@ -26,7 +26,8 @@ runCommand "android-stubs"
   # there is no java.lang but the one in the stubs.
   ''
     mkdir api annotations $out
-    python3 -I ${./released-api.py} ${sources.flags} ${./overrides.txt} api \
+    cat ${lib.concatMapStringsSep " " (file: "${file}") sources.overrides} > overrides
+    python3 -I ${./released-api.py} ${sources.flags} overrides api \
       $(cd ${sources.apiText} && find ${toString repositories} -name current.txt -printf "$PWD/%p\n" | LC_ALL=C sort)
     metalava --quiet --source-files api/* --stubs stubs \
       --include-annotations \

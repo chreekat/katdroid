@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-outputs=(bionic cc hello ghc haskell-library android-jar android-sdk test-app c-app gps-app gps-ghcid gps-quick map-app map-ghcid connect)
+outputs=(bionic cc hello ghc haskell-library android-jar android-jar-37 android-sdk test-app c-app gps-app gps-ghcid gps-quick map-app map-ghcid connect)
 installables=("${outputs[@]/#/path:.#}")
 
 nix build --accept-flake-config --no-link "${installables[@]}"

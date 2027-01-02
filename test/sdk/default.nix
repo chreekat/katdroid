@@ -7,15 +7,18 @@
   unzip,
   # What ANDROID_HOME points at.
   androidSdk,
+  # The platform in it to compile against, and its API level.
+  platform,
+  apiLevel,
 }:
-runCommand "sdk"
+runCommand "sdk-${platform}"
   {
     nativeBuildInputs = [
       jdk21_headless
       unzip
     ];
     app = ../aidl-app/src/main;
-    platform = "${androidSdk}/platforms/android-36";
+    platform = "${androidSdk}/platforms/android-${platform}";
   }
   ''
     # As Gradle adds it.
@@ -24,9 +27,9 @@ runCommand "sdk"
     for tools in ${androidSdk}/build-tools/*; do
       $tools/aidl --lang=java -p $platform/framework.aidl -I $app/aidl -o java $(find $app/aidl -name '*.aidl')
       $tools/aapt2 link -I $platform/android.jar --manifest AndroidManifest.xml -o app.apk \
-        --min-sdk-version 30 --target-sdk-version 36
+        --min-sdk-version 30 --target-sdk-version ${apiLevel}
       $tools/aapt2 dump badging app.apk > badging
-      grep "package: name='readydroid.aidl'.* compileSdkVersion='36'" badging
+      grep "package: name='readydroid.aidl'.* compileSdkVersion='${apiLevel}'" badging
     done
     find java $app/java -name '*.java' > files
 

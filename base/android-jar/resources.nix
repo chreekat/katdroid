@@ -32,7 +32,7 @@ runCommand "android-resources.apk"
     cp remote_color_resources_res/symbols.xml remote_res/values
 
     # Some resources are there only if a feature is, or is not.
-    grep -rhoE 'featureFlag="[^"]+"' AndroidManifest.xml res \
+    grep -rhoE 'featureFlag= *"[^"]+"' AndroidManifest.xml res \
       | sed -E 's/.*"!?([^"]+)"/\1/' | sort -u \
       | while read -r flag; do
           if grep -qxF "$flag" ${sources.flags}; then on=true; else on=false; fi

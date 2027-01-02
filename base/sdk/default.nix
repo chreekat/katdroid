@@ -11,10 +11,12 @@
   zip,
   aapt,
   android-tools,
-  androidJar,
+  # One for each platform, oldest first.
+  androidJars,
 }:
 let
-  apiLevel = "36";
+  # Serves apps of every platform, as the build tools do.
+  newest = lib.last androidJars;
   # Each version of the plugin asks for one of its own unless a project names
   # another. They are the same tools under each.
   buildToolsVersions = [
@@ -51,18 +53,20 @@ let
       </common:repository>
     '';
 
-  platform = package {
-    path = "platforms;android-${apiLevel}";
-    name = "Android API ${apiLevel}";
-    version = "1.0.0";
-    details = ''
-      <type-details xsi:type="sdk:platformDetailsType">
-            <api-level>${apiLevel}</api-level>
-            <extension-level>17</extension-level>
-            <base-extension>true</base-extension>
-            <layoutlib api="15"/>
-          </type-details>'';
-  };
+  platform =
+    { platform, release, ... }:
+    package {
+      path = "platforms;android-${platform}";
+      name = "Android API ${platform}";
+      version = "1.0.0";
+      details = ''
+        <type-details xsi:type="sdk:platformDetailsType">
+              <api-level>${platform}</api-level>
+              <extension-level>${release.extensionLevel}</extension-level>
+              <base-extension>true</base-extension>
+              <layoutlib api="15"/>
+            </type-details>'';
+    };
   buildTools =
     version:
     package {
@@ -102,47 +106,50 @@ runCommand "android-sdk"
     ];
     meta = {
       description = "The directory that Gradle builds Android apps with, without Google's SDK";
-      inherit (androidJar.meta) homepage license;
+      inherit (newest.meta) homepage license;
     };
   }
   ''
     jar() {
-      cp -r --no-preserve=mode ${androidJar.notices} "$1/NOTICES"
+      cp -r --no-preserve=mode "$3" "$1/NOTICES"
       find "$1" -exec touch -h -d 1980-01-01T00:00:00Z {} +
       (cd "$1" && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$2")
     }
 
-    platform=$out/platforms/android-${apiLevel}
-    mkdir -p $platform
-    cp ${platform} $platform/package.xml
-    ln -s ${androidJar}/android.jar $platform
-    ${lib.getExe' jdk25_headless "java"} ${./Parcelables.java} ${androidJar.stubs} > $platform/framework.aidl
-    cp -r --no-preserve=mode ${androidJar.coreStubs} core
-    # javac finds a package that the module java.base has nowhere else, so what
-    # apps and libraries have classes of in the same package is not for it:
-    # AndroidX's annotations, and Android's own.
-    rm -r core/androidx core/android/annotation
-    classes() { find . -name '*.class' | LC_ALL=C sort; }
-    (cd core && classes) > core-classes
-    sed 's#/[^/]*$##' core-classes | uniq | LC_ALL=C sort -u > core-packages
-    (cd ${androidJar.stubs} && classes) | LC_ALL=C comm -13 core-classes - \
-      | sed 's#/[^/]*$##' | LC_ALL=C sort -u | LC_ALL=C comm -12 - core-packages > split
-    if [ -s split ]; then
-      echo "apps would not find all of these packages:" >&2
-      cat split >&2
-      exit 1
-    fi
-    jar core $platform/core-for-system-modules.jar
-    cat > $platform/build.prop <<END
-    ro.build.version.sdk=${apiLevel}
-    ro.build.version.codename=REL
-    END
+    ${lib.concatMapStrings (androidJar: ''
+      platform=$out/platforms/android-${androidJar.platform}
+      mkdir -p $platform
+      cp ${platform androidJar} $platform/package.xml
+      ln -s ${androidJar}/android.jar $platform
+      ${lib.getExe' jdk25_headless "java"} ${./Parcelables.java} ${androidJar.stubs} > $platform/framework.aidl
+      cp -r --no-preserve=mode ${androidJar.coreStubs} core
+      # javac finds a package that the module java.base has nowhere else, so what
+      # apps and libraries have classes of in the same package is not for it:
+      # AndroidX's annotations, and Android's own.
+      rm -r core/androidx core/android/annotation
+      classes() { find . -name '*.class' | LC_ALL=C sort; }
+      (cd core && classes) > core-classes
+      sed 's#/[^/]*$##' core-classes | uniq | LC_ALL=C sort -u > core-packages
+      (cd ${androidJar.stubs} && classes) | LC_ALL=C comm -13 core-classes - \
+        | sed 's#/[^/]*$##' | LC_ALL=C sort -u | LC_ALL=C comm -12 - core-packages > split
+      if [ -s split ]; then
+        echo "apps would not find all of these packages:" >&2
+        cat split >&2
+        exit 1
+      fi
+      jar core $platform/core-for-system-modules.jar ${androidJar.notices}
+      rm -r core
+      cat > $platform/build.prop <<END
+      ro.build.version.sdk=${androidJar.release.apiLevel}
+      ro.build.version.codename=REL
+      END
+    '') androidJars}
 
     mkdir lambda
     javac -proc:none -nowarn -Xlint:-options -source 8 -target 8 -d lambda \
-      -bootclasspath ${androidJar.coreStubs} \
-      $(find ${androidJar.lambdaStubs} -name '*.java')
-    jar lambda $PWD/core-lambda-stubs.jar
+      -bootclasspath ${newest.coreStubs} \
+      $(find ${newest.lambdaStubs} -name '*.java')
+    jar lambda $PWD/core-lambda-stubs.jar ${newest.notices}
     ${lib.concatMapStrings (version: ''
       tools=$out/build-tools/${version}
       mkdir -p $tools

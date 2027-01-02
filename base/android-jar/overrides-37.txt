@@ -1,0 +1,4 @@
+# More of ./overrides.txt, which Android 16 lacks.
+
+android.media.session.MediaSession
+    method protected void finalize() throws java.lang.Throwable;

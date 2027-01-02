@@ -1,4 +1,4 @@
-# What android.jar is made from, of the Android release that is API level 36.
+# What android.jar is made from, of one Android release.
 {
   lib,
   stdenvNoCC,
@@ -6,90 +6,12 @@
   curl,
   python3,
   runCommand,
+  # One of ./releases.nix.
+  release,
 }:
 let
-  tag = "android-16.0.0_r2";
+  inherit (release) tag hashes;
   aosp = "https://android.googlesource.com/platform";
-
-  # Where the API is written down. Which modules an app may use is
-  # `combined_apis` in frameworks/base/api/Android.bp, less those that its
-  # release flags leave out.
-  apiText = {
-    "external/conscrypt" = [ "api/public" ];
-    "external/icu" = [ "android_icu4j/api/public" ];
-    "frameworks/base" = [
-      "core/api"
-      "libs/hwui/api"
-      "location/api"
-      "packages/CrashRecovery/framework/api"
-      "packages/Vcn/framework-b/api"
-    ];
-    "libcore" = [ "api" ];
-    "packages/modules/AdServices" = [
-      "adservices/framework/api"
-      "sdksandbox/framework/api"
-    ];
-    "packages/modules/AppSearch" = [ "framework/api" ];
-    "packages/modules/Bluetooth" = [ "framework/api" ];
-    "packages/modules/ConfigInfrastructure" = [ "framework/api" ];
-    "packages/modules/Connectivity" = [
-      "Tethering/common/TetheringLib/api"
-      "framework-t/api"
-      "framework/api"
-    ];
-    "packages/modules/DeviceLock" = [ "framework/api" ];
-    "packages/modules/HealthFitness" = [ "framework/api" ];
-    "packages/modules/IPsec" = [ "api" ];
-    "packages/modules/Media" = [ "apex/framework/api" ];
-    "packages/modules/Nfc" = [ "framework/api" ];
-    "packages/modules/OnDevicePersonalization" = [ "framework/api" ];
-    "packages/modules/Permission" = [
-      "framework-s/api"
-      "framework/api"
-    ];
-    "packages/modules/Profiling" = [ "framework/api" ];
-    "packages/modules/Scheduling" = [ "framework/api" ];
-    "packages/modules/SdkExtensions" = [ "java/android/os/ext/api" ];
-    "packages/modules/StatsD" = [ "framework/api" ];
-    "packages/modules/Uwb" = [
-      "framework/api"
-      "ranging/framework/api"
-    ];
-    "packages/modules/Virtualization" = [ "libs/framework-virtualization/api" ];
-    "packages/modules/Wifi" = [ "framework/api" ];
-    "packages/providers/MediaProvider" = [
-      "apex/framework/api"
-      "pdf/framework-v/api"
-      "pdf/framework/api"
-      "photopicker/framework/api"
-    ];
-  };
-  # The notices of the repositories above that have them, and of the
-  # resources. The others say in their build files that they are under the
-  # Apache License, whose text is Soong's.
-  notices = {
-    "build/soong" = [ "licenses/LICENSE" ];
-    "external/conscrypt" = [
-      "LICENSE"
-      "NOTICE"
-    ];
-    "external/icu" = [ "LICENSE" ];
-    "frameworks/base" = [
-      "NOTICE"
-      "core/res/NOTICE"
-      "libs/hwui/NOTICE"
-    ];
-    "libcore" = [
-      "LICENSE"
-      "NOTICE"
-      "ojluni/src/main/NOTICE"
-    ];
-    "packages/modules/AdServices" = [ "NOTICE" ];
-    "packages/modules/AppSearch" = [ "NOTICE" ];
-    "packages/modules/Bluetooth" = [ "NOTICE" ];
-    "packages/modules/OnDevicePersonalization" = [ "LICENSE" ];
-    "packages/modules/Uwb" = [ "NOTICE" ];
-  };
 
   # Single files, in one download, as whole repositories take gigabytes.
   files =
@@ -124,26 +46,18 @@ let
       stripRoot = false;
     };
 
-  aconfig = directory "build/release" "aconfig" "sha256-ybQtIMDfOzAblt296KJNN6lHTRR1T54xhGCPvVKaeeE=";
-  # Android 16, and those it takes its flags from, oldest first: `inherits`
-  # in build/release/release_configs.
-  releases = [
-    "ap3a"
-    "ap4a"
-    "bp1a"
-    "bp2a"
-  ];
+  aconfig = directory "build/release" "aconfig" hashes.aconfig;
 in
 {
-  apiText = files "android-api-text" "sha256-nuMPONeiHDzOolwVB3cshRIkaRpXwY8Z2arfyqcC1o4=" (
-    lib.mapAttrs (_: map (path: "${path}/current.txt")) apiText
+  apiText = files "android-api-text" hashes.apiText (
+    lib.mapAttrs (_: map (path: "${path}/current.txt")) release.apiText
   );
-  notices = files "android-notices" "sha256-DeE+uJ3TBxFDoqK2gIOcFmTjxU6Yt5EGS5nfpN/QKLk=" notices;
+  notices = files "android-notices" hashes.notices release.notices;
 
   # What javac refers to from the code it writes for lambdas and the like.
   # Android has none of it: D8 replaces such code. The first three are not in
   # the text of the API.
-  lambdaStubs = files "android-lambda-stubs" "sha256-EXMxa+u8ODCGIODnBrBxOc6wdnFvQ5YAD1rCnTcm0j8=" {
+  lambdaStubs = files "android-lambda-stubs" hashes.lambdaStubs {
     libcore = map (name: "ojluni/src/lambda/java/java/lang/${name}.java") [
       "invoke/LambdaMetafactory"
       "invoke/SerializedLambda"
@@ -160,16 +74,17 @@ in
 
   # The annotations that metalava's stubs carry.
   annotations =
-    directory "tools/metalava" "stub-annotations/src/main/java"
-      "sha256-ZiZK4qHbPNl5lFKbqFkP075ZqqS3yha2XNlB7bAGlRA=";
+    directory "tools/metalava" "stub-annotations/src/main/java" hashes.annotations;
 
   # The platform's own app, which is nothing but resources.
   resources =
-    directory "frameworks/base" "core/res"
-      "sha256-od9VaH/N0O/0+cjmjjTRYuCoZIIHXbQsqVnjSGQwYpE=";
+    directory "frameworks/base" "core/res" hashes.resources;
+
+  # Methods to add to the text of the API.
+  inherit (release) overrides;
 
   # The names of the features that the release turned on.
   flags = runCommand "android-flags-${tag}" { nativeBuildInputs = [ python3 ]; } ''
-    python3 -I ${./turned-on.py} ${aconfig} ${toString releases} > $out
+    python3 -I ${./turned-on.py} ${aconfig} ${toString release.flagsFrom} > $out
   '';
 }

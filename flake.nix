@@ -118,10 +118,17 @@
           exports = [ "readydroid_answer" ];
         };
         # What an app is compiled against: the classes of Android's API,
-        # empty, and the platform's resources.
-        android-jar = pkgs.callPackage ./base/android-jar { };
+        # empty, and the platform's resources. Of API level 36, which Google
+        # Play wants apps to target, and of 37.
+        android-jar = pkgs.callPackage ./base/android-jar { platform = "36"; };
+        android-jar-37 = pkgs.callPackage ./base/android-jar { platform = "37.0"; };
         # What ANDROID_HOME is to point at for Gradle to build an app.
-        android-sdk = pkgs.callPackage ./base/sdk { androidJar = self.packages.${system}.android-jar; };
+        android-sdk = pkgs.callPackage ./base/sdk {
+          androidJars = [
+            self.packages.${system}.android-jar
+            self.packages.${system}.android-jar-37
+          ];
+        };
         # An app that shows what the Haskell library answers.
         test-app = apk {
           name = "readydroid-answer";
@@ -179,8 +186,18 @@
         # What the base's C compiler makes runs, in an emulator.
         native = base.callPackage ./test/native { };
 
-        # An SDK directory has what it takes to compile an app.
-        sdk = pkgs.callPackage ./test/sdk { androidSdk = self.packages.${system}.android-sdk; };
+        # An SDK directory has what it takes to compile an app, for each
+        # platform.
+        sdk = pkgs.callPackage ./test/sdk {
+          androidSdk = self.packages.${system}.android-sdk;
+          platform = "36";
+          apiLevel = "36";
+        };
+        sdk-37 = pkgs.callPackage ./test/sdk {
+          androidSdk = self.packages.${system}.android-sdk;
+          platform = "37.0";
+          apiLevel = "37";
+        };
 
         # Packages from Hackage build, and run in an emulator with Android's
         # real libc.
