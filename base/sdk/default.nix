@@ -22,6 +22,7 @@ let
   buildToolsVersions = [
     "35.0.0"
     "36.0.0"
+    "37.0.0"
   ];
 
   # How the plugin knows a package. It would write this file itself for a
