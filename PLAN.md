@@ -159,9 +159,10 @@ that this milestone needs no SDK directory and no Maven mirror in Nix.
 4. The test app builds against our jar alone, and runs on the phone. Done:
    `bin/phone-check` saw it show `readydroid_answer(0) = 42` on the Pixel 6a.
 
-The text is taken from `android-16.0.0_r2`, the release that is API level
-36, whichever release bionic comes from. It also lists API that the release
-did not turn on, which `build/release` tells apart.
+The text is taken from the release that is the API level, whichever release
+bionic comes from: `android-16.0.0_r2` is 36, `android-17.0.0_r1` is 37. It
+also lists API that the release did not turn on, which `build/release` tells
+apart. What differs between the two is in `base/android-jar/releases.nix`.
 
 Demo: the test app on a phone, built with nothing of Google's SDK.
 
@@ -409,12 +410,14 @@ with our directories in place of Google's, show what is missing.
    `bin/phone-check` saw the first answer. To do: `bin/apps-check` with the
    second.
 6. API 37, which K-9 Mail is compiled against from 24.0 on, as other apps
-   will be: a second platform in the SDK directory.
+   will be: a second platform in the SDK directory. Done: `.#k9` is 26.1, and
+   the check `sdk-37` does for 37 what `sdk` does for 36. The directory is
+   `android-37.0`, as Gradle's plugin looks for a minor version from 37 on.
 7. The base is checked alone, in seconds where it can be. Done:
-   `bin/base-check`, and the checks `native` and `sdk`. After an edit to the
-   SDK directory it takes 5 s, to `android.jar` 20 s, and to bionic, which
-   has the compiler's own libraries built anew, 90 s. C++ is to join with
-   milestone 9.
+   `bin/base-check`, and the checks `native`, `sdk` and `sdk-37`. After
+   an edit to the SDK directory it takes 12 s, to what makes
+   `android.jar` 40 s, and to bionic, which has the compiler's own
+   libraries built anew, 90 s. C++ is to join with milestone 9.
 
 Demo: AntennaPod on a phone, built with nothing of Google's SDK.
 

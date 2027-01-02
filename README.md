@@ -5,9 +5,9 @@ included. See [PLAN.md](PLAN.md).
 
 So far: a C compiler and GHC 9.10 that cross-compile from x86_64 Linux to
 aarch64 Android, on a bionic built from AOSP's source. What they build runs
-on a phone, from a shell and from inside an APK. And, for API level 36, the
-`android.jar` that an app is compiled against, and a directory to point
-`ANDROID_HOME` at that Gradle builds an app with. Packages from Hackage
+on a phone, from a shell and from inside an APK. And, for API levels 36 and
+37, the `android.jar` that an app is compiled against, and a directory to
+point `ANDROID_HOME` at that Gradle builds an app with. Packages from Hackage
 build too, Template Haskell included.
 
 ```sh
