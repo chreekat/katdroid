@@ -417,21 +417,36 @@ with our directories in place of Google's, show what is missing.
    `bin/base-check`, and the checks `native`, `sdk` and `sdk-37`. After
    an edit to the SDK directory it takes 12 s, to what makes
    `android.jar` 40 s, and to bionic, which has the compiler's own
-   libraries built anew, 90 s. C++ is to join with milestone 9.
+   libraries built anew, 90 s. C++ has the checks of milestone 9.
 
 Demo: AntennaPod on a phone, built with nothing of Google's SDK.
 
 ### 9. An NDK directory
 
-1. For C: a project with ndk-build, then Termux.
+`.#android-ndk` is laid out as Google's r29 is: AOSP's build systems of that
+release, clang 21 from nixpkgs, and headers, libraries and startup files made
+from AOSP's source for API 21 to 36. It is for arm64 alone.
+
+1. For C: a project with ndk-build, then Termux. Done: the check `ndk-build`,
+   whose program runs in an emulator, and `.#termux`.
 2. For C++ and all of Android's native API: a project with CMake, then
-   Organic Maps.
+   Organic Maps. The checks `ndk-cmake`, which links with each of Android's
+   libraries, and `ndk-headers` pass; `.#cpp-app` has Gradle do the same for an
+   app.
 3. As the C compiler and linker of other languages: Syncthing-Fork (Go),
    Mullvad VPN (Rust), then Joplin (React Native) and Immich (Flutter).
    The last two download engines already built, which are not ours to
    replace.
 
-Many apps name an exact NDK version, so each has to be pointed at ours.
+Many apps name an exact NDK version, so each has to be pointed at ours: in
+Gradle, `ndkPath` is the directory and `ndkVersion` is "29.0.0".
+Gradle's plugin takes `ANDROID_HOME`'s CMake alone unless `cmake.dir` in
+`local.properties` says otherwise, or the project asks for a version "or later".
+
+What Google's has and this has not: the other three architectures, the
+sanitizers, libc and libz to link statically, OpenMP, clang-tidy and clangd,
+`ndk-stack`, `ndk-gdb`, simpleperf, shaderc and googletest. An app that wants
+one of them says which to add first.
 
 Demo: Organic Maps on a phone.
 
