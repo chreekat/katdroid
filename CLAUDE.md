@@ -17,17 +17,18 @@ Most checks run anywhere Nix does: builds and `nix flake check`. A check on
 the phone needs the workstation the phone is plugged into, where
 `nix develop -c bin/phone-check` runs the test app and checks its answer.
 A cloud session that reaches such a check pushes its commits and the APK
-alone (`cachix push katdroid "$(nix build --no-link --print-out-paths
-.#test-app)"`), and ends by asking for that run, naming the commit.
+alone (`cachix --host https://readydroid.cachix.org push readydroid "$(nix
+build --no-link --print-out-paths .#test-app)"`), and ends by asking for that
+run, naming the commit.
 
 Hand any build to the workstation the same way: push it to
-katdroid.cachix.org and give its /nix/store path. Anyone can read that cache,
-so nothing private goes in it: no keys, personal data, or map data that isn't
-ours to share.
+readydroid.cachix.org and give its /nix/store path. Anyone can read that
+cache, so nothing private goes in it: no keys, personal data, or map data that
+isn't ours to share.
 
-The project was called katdroid. That name stays on the cache, as apps built on
-this fetch from it, and on the test key, as an app on a phone can only be
-updated with the key it was installed with.
+The project was called katdroid. That name stays on the test key, as an app on
+a phone can only be updated with the key it was installed with, and on the old
+cache, as apps pinned to older commits fetch from it.
 
 After changing the toolchain, fill the cache with `bin/cache-push` from the
 dev shell.

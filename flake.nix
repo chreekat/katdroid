@@ -5,9 +5,9 @@
 
   # Holds what this flake builds; bin/cache-push fills it.
   nixConfig = {
-    extra-substituters = [ "https://katdroid.cachix.org" ];
+    extra-substituters = [ "https://readydroid.cachix.org" ];
     extra-trusted-public-keys = [
-      "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w="
+      "readydroid.cachix.org-1:p/O5RUsaDaUvVN2C9NOVuIEoXbrwfG786d/Qs6ICqaY="
     ];
   };
 

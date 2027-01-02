@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pushes what the flake builds to katdroid.cachix.org, with everything built
+# Pushes what the flake builds to readydroid.cachix.org, with everything built
 # on the way to it. Run from the dev shell, with CACHIX_AUTH_TOKEN set or
 # after `cachix authtoken`.
 set -euo pipefail
@@ -27,9 +27,9 @@ nix path-info --derivation "${installables[@]}" \
     | xargs nix-store --query --requisites --include-outputs \
     | grep -v '\.drv$' \
     | while read -r path; do [ -e "$path" ] && echo "$path"; done \
-    | cachix --host https://katdroid.cachix.org push katdroid
+    | cachix --host https://readydroid.cachix.org push readydroid
 
 # This one alone: what goes into it may be passed on, but not all that Gradle
 # downloads to build it says that it may.
 nix build --accept-flake-config --no-link --print-out-paths path:.#gradle-app \
-    | cachix --host https://katdroid.cachix.org push katdroid
+    | cachix --host https://readydroid.cachix.org push readydroid
