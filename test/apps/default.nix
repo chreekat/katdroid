@@ -9,12 +9,15 @@
   aapt,
   apksigner,
   buildGo127Module,
+  callPackage,
   cmake,
   git,
   go_1_27,
   ninja,
+  protobuf,
   python3,
   replaceVars,
+  rustPlatform,
   gradle-packages,
   jdk11_headless,
   jdk21_headless,
@@ -151,6 +154,14 @@ let
       vendorHash = "sha256-UWLgIKMglo6mVYlOYXXVoZwqoOQACvy+QnJqITBEZWA=";
     }).goModules;
 
+  rustOf = callPackage ./rust.nix { };
+  rust = rustOf {
+    # What Mullvad VPN's rust-toolchain.toml names.
+    version = "1.97.1";
+    hash = "88f28fa9af20594179f85d6df67078dfd6fa93e2f6da5e1e9b0ac4997988ca4f";
+    androidHash = "d664a49fb80d125d68f779112aa97d2a3f5def5f807a35540aa77fce0b350c4f";
+  };
+
   termuxPrograms = fetchurl {
     url = "https://github.com/termux/termux-packages/releases/download/bootstrap-2025.03.28-r1%2Bapt-android-7/bootstrap-aarch64.zip";
     sha256 = "c8d702b6f742935001c37cda81b8ac69504a95d5cf28f2899532dd8cd4b057eb";
@@ -286,6 +297,51 @@ let
         echo 'aboutLibraries { offlineMode = true }' >> app/build.gradle.kts
         # settings.gradle.kts says where plugins are from.
         sed -i '/^buildscript {/,/^}/d' build.gradle.kts
+      '';
+    };
+    # Has Rust, with C and assembly in what it uses.
+    mullvad = app {
+      name = "mullvad";
+      release = "net.mullvad.mullvadvpn_26149000";
+      hash = "sha256-E7zWGZtXA04Wa5FfvCHwyUdo6zBj03eC2bXk5duBLiQ=";
+      project = "android";
+      variant = "OssProdRelease";
+      native = [
+        protobuf
+        python3
+        rust
+        rustPlatform.cargoSetupHook
+        stdenv.cc
+      ];
+      cargoDeps = rustPlatform.fetchCargoVendor {
+        name = "mullvad-crates";
+        inherit (apps.mullvad) src;
+        hash = "sha256-2z7LOsPqYI5+yjVK7PGoIKH3rqTqkKtdRMsf3pV2Kbs=";
+      };
+      env.CARGO_NET_OFFLINE = "true";
+      flags = [
+        "-Pmullvad.app.build.cargo.targets=arm64"
+        # It would ask Rust for them, before the crates are to be had.
+        "-Pmullvad.app.config.override.versionName=2026.14"
+        "-Pmullvad.app.config.override.versionCode=26149000"
+      ];
+      gradleVersion = {
+        version = "9.8.2";
+        hash = "sha256-Ib1dot5JtkKQQHfzjA79x3eOkrPtCIk5LcphuX44lgc=";
+      };
+      deps = ./mullvad/deps.json;
+      patch = ''
+        patchShebangs building
+        # The signatures of what Gradle fetches, which are fetched too. Nix has
+        # the hashes.
+        rm android/gradle/verification-*
+        # F-Droid took members out of Cargo.toml that the lock file still has.
+        sed -i '/"--locked"/d' android/app/build.gradle.kts
+        # Would ask git whether the source is as it was.
+        sed -i 's/if (!skipDirtyCheck.get()) .*//' android/gradle/build-logic/src/main/kotlin/utilities/Utils.kt
+        # The protoc that the plugin fetches is linked for other systems than Nix's.
+        sed -i 's#protoc { artifact = .* }#protoc { path = "${lib.getExe' protobuf "protoc"}" }#' \
+          android/lib/user-preferences/build.gradle.kts
       '';
     };
   };
