@@ -158,6 +158,11 @@
         };
         # A project with .aidl files.
         aidl-app = pkgs.callPackage ./test/aidl-app { androidSdk = self.packages.${system}.android-sdk; };
+        # A project with C++.
+        cpp-app = pkgs.callPackage ./test/cpp-app {
+          androidSdk = self.packages.${system}.android-sdk;
+          androidNdk = self.packages.${system}.android-ndk;
+        };
         bundled-app = fromBundle self.packages.${system}.gradle-app.bundle;
         bundled-gps-app = fromBundle gps.release.bundle;
         bundled-map-app = fromBundle map.release.bundle;

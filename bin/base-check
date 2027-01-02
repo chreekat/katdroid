@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks the base layer without a phone and without the Haskell layer, which
-# what it builds from does not hold: C for the phone runs in an emulator, and
-# an app compiles with the SDK directory. Given `gradle`, Gradle also builds
-# that app, which takes a minute more.
+# what it builds from does not hold: C and C++ for the phone run in an
+# emulator, and an app compiles with the SDK directory. Given `gradle`, Gradle
+# also builds that app and one with C++, which takes two minutes more.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,6 +17,6 @@ cp -r flake.nix flake.lock base test "$base"
 
 outputs=()
 for check in native ndk-build ndk-cmake ndk-headers sdk sdk-37; do outputs+=("path:$base#checks.x86_64-linux.$check"); done
-if [ -n "${1:-}" ]; then outputs+=("path:$base#aidl-app"); fi
+if [ -n "${1:-}" ]; then outputs+=("path:$base#"{aidl-app,cpp-app}); fi
 nix build --accept-flake-config --no-link -L "${outputs[@]}"
 echo "passed: the base layer, without Haskell"
